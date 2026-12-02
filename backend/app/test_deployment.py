@@ -3,7 +3,7 @@ import os
 import secrets
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db import OperationalError
@@ -43,6 +43,13 @@ class ProductionConfigurationTests(SimpleTestCase):
         self.assertEqual(settings['DATABASES']['default']['OPTIONS']['sslmode'], 'require')
         self.assertEqual(settings['CACHES']['default']['BACKEND'], 'django.core.cache.backends.db.DatabaseCache')
         self.assertNotIn('SECURE_PROXY_SSL_HEADER', settings)
+        self.assertFalse(settings['DJANGO_ALLOW_ALB_HEALTH_PROBE'])
+
+    def test_alb_probe_flag_is_opt_in(self):
+        self.assertTrue(self.load(self.environment() | {'DJANGO_ALLOW_ALB_HEALTH_PROBE': 'true'})[
+            'DJANGO_ALLOW_ALB_HEALTH_PROBE'])
+        with self.assertRaises(ImproperlyConfigured):
+            self.load(self.environment() | {'DJANGO_ALLOW_ALB_HEALTH_PROBE': 'maybe'})
 
     def test_proxy_identity_requires_explicit_trust(self):
         with self.assertRaises(ImproperlyConfigured):
@@ -91,3 +98,50 @@ class DeploymentEndpointTests(TestCase):
             self.assertEqual(b''.join(response.streaming_content), b'<html>Built workspace</html>')
             self.assertEqual(self.client.get('/events').status_code, 403)
             self.assertEqual(self.client.get('/unknown-api').status_code, 404)
+
+
+@override_settings(DEBUG=False, ALLOWED_HOSTS=['demo.example.com'], SECURE_SSL_REDIRECT=True,
+                   DJANGO_ALLOW_ALB_HEALTH_PROBE=True)
+class AlbProbeTests(TestCase):
+    def socket_environ(self, address=('10.0.0.10', 8000)):
+        return {'gunicorn.socket': Mock(getsockname=Mock(return_value=address))}
+
+    def test_matching_local_address_returns_uncached_database_readiness(self):
+        for request_host, address in (
+            ('10.0.0.10:8000', ('10.0.0.10', 8000)),
+            ('10.0.0.10', ('10.0.0.10', 80)),
+            ('[fd00::10]:8000', ('fd00::10', 8000, 0, 0)),
+        ):
+            with self.subTest(request_host=request_host):
+                response = self.client.get('/health/', HTTP_HOST=request_host, SERVER_NAME='listener.invalid',
+                                           **self.socket_environ(address))
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), {'status': 'ok'})
+                self.assertIn('no-store', response['Cache-Control'])
+
+    def test_database_failure_returns_generic_503_to_the_probe(self):
+        with patch('config.views.connection.cursor', side_effect=OperationalError('private database details')):
+            response = self.client.get('/health/', HTTP_HOST='10.0.0.10:8000', **self.socket_environ())
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {'status': 'unavailable'})
+        self.assertIn('no-store', response['Cache-Control'])
+
+    def test_host_exception_is_limited_to_a_matching_get_probe(self):
+        for request_host in ('untrusted.example.com', '10.0.0.11:8000', '10.0.0.10:8080', '10.0.0.10'):
+            with self.subTest(request_host=request_host):
+                self.assertEqual(self.client.get('/health/', HTTP_HOST=request_host, **self.socket_environ()).status_code, 400)
+        for path in ('/', '/events', '/assets/test.css', '/health/extra'):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path, HTTP_HOST='10.0.0.10:8000', **self.socket_environ()).status_code, 400)
+        self.assertEqual(self.client.post('/health/', HTTP_HOST='10.0.0.10:8000', **self.socket_environ()).status_code, 400)
+
+    def test_forwarded_headers_and_wsgi_server_name_do_not_establish_the_local_address(self):
+        response = self.client.get('/health/', HTTP_HOST='10.0.0.10:8000', SERVER_NAME='10.0.0.10',
+                                   SERVER_PORT='8000', HTTP_X_FORWARDED_HOST='demo.example.com',
+                                   HTTP_USER_AGENT='ELB-HealthChecker/2.0')
+        self.assertEqual(response.status_code, 400)
+
+    @override_settings(DJANGO_ALLOW_ALB_HEALTH_PROBE=False)
+    def test_other_hosts_still_fail_when_the_option_is_disabled(self):
+        response = self.client.get('/health/', HTTP_HOST='10.0.0.10:8000', **self.socket_environ())
+        self.assertEqual(response.status_code, 400)

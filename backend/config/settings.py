@@ -101,6 +101,7 @@ CACHES = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache', 
 SECURE_SSL_REDIRECT = PRODUCTION
 # Readiness exposes no credentials; internal HTTP probes must reach the database check.
 SECURE_REDIRECT_EXEMPT = [r'^health/$']
+DJANGO_ALLOW_ALB_HEALTH_PROBE = boolean('DJANGO_ALLOW_ALB_HEALTH_PROBE')
 SESSION_COOKIE_SECURE = PRODUCTION
 CSRF_COOKIE_SECURE = PRODUCTION
 SECURE_HSTS_SECONDS = 31536000 if PRODUCTION else 0
