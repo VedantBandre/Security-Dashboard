@@ -6,6 +6,7 @@ import InvestigationsPage from './pages/InvestigationsPage';
 import './App.css';
 import { useSession } from './auth/SessionContext';
 import LoginPage from './pages/LoginPage';
+import PortfolioGuide from './components/PortfolioGuide';
 import AccountsPage from './pages/AccountsPage';
 import ScannerReportsPage from './pages/ScannerReportsPage';
 
@@ -29,7 +30,7 @@ function pageFromHash() {
 }
 
 export default function App() {
-  const { user, loading, error: sessionError, logout } = useSession();
+  const { user, demo, loading, error: sessionError, logout } = useSession();
   const [logoutError, setLogoutError] = useState(null);
   const [page, setPage] = useState(pageFromHash);
   function navigate(nextPage) { setPage(nextPage); window.history.pushState(null, '', nextPage === 'dashboard' ? '#events' : `#${nextPage}`); window.dispatchEvent(new PopStateEvent('popstate')); }
@@ -74,14 +75,18 @@ export default function App() {
           {canReviewReports && <button className={`nav-btn ${page === 'scanner-reports' ? 'active' : ''}`} aria-current={page === 'scanner-reports' ? 'page' : undefined} onClick={() => navigate('scanner-reports')}><Icon name="alert" />Scanner reports</button>}
           {user.role === 'admin' && <button className={`nav-btn ${page === 'accounts' ? 'active' : ''}`} aria-current={page === 'accounts' ? 'page' : undefined} onClick={() => navigate('accounts')}><Icon name="grid" />Accounts</button>}
         </nav>
-        <div className="sidebar-footer"><span className="environment-dot" />Local workspace<span className="sidebar-note">Authentication monitoring</span></div>
+        <div className="sidebar-footer"><span className="environment-dot" />{demo?.initialized_at ? 'Portfolio demo' : 'Workspace'}<span className="sidebar-note">Authentication monitoring</span></div>
       </aside>
       <div className="workspace">
         <header className="topbar">
           <div className="breadcrumb">Security operations <span>/</span> <strong>{pageLabels[page]}</strong></div>
           <div className="session-actions"><span className="session-identity">{user.display_name}<small>{user.role === 'admin' ? 'Administrator' : user.role === 'analyst' ? 'Analyst' : 'Viewer'}</small></span>{themeButton}<button className="btn" onClick={() => { setLogoutError(null); logout().catch(error => setLogoutError(error.message)); }}>Sign out</button></div>
         </header>
-        <main className="main">{(sessionError || logoutError) && <div className="error-banner" role="alert">{sessionError || logoutError}</div>}{content}</main>
+        <main className="main">
+          {demo?.initialized_at && <PortfolioGuide demo={demo} role={user.role} onNavigate={navigate} />}
+          {(sessionError || logoutError) && <div className="error-banner" role="alert">{sessionError || logoutError}</div>}
+          {content}
+        </main>
       </div>
     </div>
   );
