@@ -41,6 +41,8 @@ export const fetchInvestigation = id => request(`/investigations/${id}`);
 export const createInvestigation = data => request('/investigations', jsonOptions('POST', data));
 export const updateInvestigation = (id, data) => request(`/investigations/${id}`, jsonOptions('PATCH', data));
 export const addInvestigationNote = (id, data) => request(`/investigations/${id}/notes`, jsonOptions('POST', data));
+export const fetchCaseEvidence = id => request(`/investigations/${id}/evidence`);
+export const attachCaseEvidence = (id, data) => request(`/investigations/${id}/evidence`, jsonOptions('POST', data));
 export const fetchScannerReports = () => request('/scanner-reports');
 export const fetchScannerReport = id => request(`/scanner-reports/${id}`);
 export const importScannerReport = report => request('/scanner-reports', {

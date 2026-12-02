@@ -11,6 +11,7 @@ from .accounts import (
     session_view,
 )
 from .firewall_policies import FirewallComparisonView, FirewallSnapshotsView
+from .investigation_evidence import InvestigationEvidenceView
 from .investigations import (
     FindingsView,
     FindingView,
@@ -34,6 +35,7 @@ urlpatterns += [
     path('investigations', InvestigationsView.as_view(), name='investigations'),
     path('investigations/<int:pk>', InvestigationView.as_view(), name='investigation'),
     path('investigations/<int:pk>/notes', NotesView.as_view(), name='investigation-notes'),
+    path('investigations/<int:pk>/evidence', InvestigationEvidenceView.as_view(), name='investigation-evidence'),
     path('scanner-reports', ScannerReportsView.as_view(), name='scanner-reports'),
     path('scanner-reports/<int:pk>', ScannerReportView.as_view(), name='scanner-report'),
     path('firewall-snapshots', FirewallSnapshotsView.as_view(), name='firewall-snapshots'),

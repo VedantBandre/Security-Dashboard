@@ -151,3 +151,31 @@ class FirewallPolicySnapshot(models.Model):
     class Meta:
         ordering = ['-exported_at', '-id']
         constraints = [models.UniqueConstraint(fields=['policy', 'version'], name='unique_firewall_policy_version')]
+
+
+class InvestigationEvidence(models.Model):
+    investigation = models.ForeignKey(Investigation, on_delete=models.PROTECT, related_name='linked_evidence')
+    attached_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    attached_at = models.DateTimeField(auto_now_add=True)
+    note = models.CharField(max_length=1000, blank=True)
+    scanner_report = models.ForeignKey(ScannerReport, on_delete=models.PROTECT, null=True)
+    scanner_finding_index = models.PositiveSmallIntegerField(null=True)
+    policy_before = models.ForeignKey(FirewallPolicySnapshot, on_delete=models.PROTECT, null=True, related_name='+')
+    policy_after = models.ForeignKey(FirewallPolicySnapshot, on_delete=models.PROTECT, null=True, related_name='+')
+
+    class Meta:
+        ordering = ['-attached_at', '-id']
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(scanner_report__isnull=False, scanner_finding_index__isnull=False,
+                                    policy_before__isnull=True, policy_after__isnull=True)
+                           | (models.Q(scanner_report__isnull=True, scanner_finding_index__isnull=True,
+                                       policy_before__isnull=False, policy_after__isnull=False)
+                              & ~models.Q(policy_before=models.F('policy_after')))),
+                name='case_evidence_has_one_source',
+            ),
+            models.UniqueConstraint(fields=['investigation', 'scanner_report', 'scanner_finding_index'],
+                                    condition=models.Q(scanner_report__isnull=False), name='unique_case_scanner_evidence'),
+            models.UniqueConstraint(fields=['investigation', 'policy_before', 'policy_after'],
+                                    condition=models.Q(policy_before__isnull=False), name='unique_case_policy_evidence'),
+        ]

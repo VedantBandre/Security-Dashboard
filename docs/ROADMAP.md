@@ -158,16 +158,18 @@ time, and operator attribution.
    returns the existing report. The page lists the latest 25 reports. Review
    authorized reports from assets you manage, and keep real reports in a private
    workspace with controlled Analyst access.
-2. **Versioned interchange and triage.** Add a versioned JSON export to the
-   scanner and accept it through the same review workflow. Model stable finding
-   identifiers and asset references before linking individual imported findings
-   to cases. Reuse status, notes, and audit history. Preserve the source severity
-   independently of an analyst's case severity.
+2. **Shared investigation evidence.** Analysts and administrators can attach an
+   individual imported finding or a firewall version comparison under **Linked
+   evidence** in a case. Open the linked comparison in the case to see the original
+   rule and ACL differences. Each link keeps its original source, attaching user,
+   timestamp, and optional context. Viewer sessions have access to the public
+   case walkthrough under the existing rules. A versioned scanner JSON export
+   and asset identifiers are later steps.
 3. **Firewall policy review.** Analysts and administrators can import and compare
    versioned [firewall policy snapshots](FIREWALL_POLICIES.md). The dashboard
    shows added, removed, and modified access rules and ACLs, including changes
-   to access rule order. A shared exporter from the proxy operator tool and
-   evidence links to cases are later steps. Keep the existing Squid service and
+   to access rule order. A shared exporter from the proxy operator tool is a
+   later step. Keep the existing Squid service and
    its management API on the operator side.
 4. **AWS portfolio walkthrough.** Seed a clearly labeled synthetic scanner
    report and firewall snapshot for a read-only visitor. Add a browser check that
