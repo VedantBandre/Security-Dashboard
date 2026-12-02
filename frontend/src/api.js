@@ -2,6 +2,14 @@ const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
 let csrfToken = null;
 export function setCsrfToken(token) { csrfToken = token; }
 
+function describeError(value) {
+    if (Array.isArray(value)) return value.map(describeError).filter(Boolean).join(' ');
+    if (value && typeof value === 'object') {
+        return Object.entries(value).map(([field, detail]) => `${field}: ${describeError(detail)}`).join(' ');
+    }
+    return String(value ?? '');
+}
+
 async function request(path, options = {}) {
     const method = options.method || 'GET';
     const headers = { ...options.headers };
@@ -12,7 +20,7 @@ async function request(path, options = {}) {
     if (!res.ok) {
         if (data.code === 'not_authenticated') window.dispatchEvent(new Event('session-expired'));
         if (data.code === 'permission_denied') window.dispatchEvent(new Event('session-recheck'));
-        const messages = Object.entries(data).filter(([field]) => field !== 'code').map(([field, value]) => `${field === 'detail' ? '' : `${field}: `}${Array.isArray(value) ? value.join(' ') : value}`).join(' ');
+        const messages = Object.entries(data).filter(([field]) => field !== 'code').map(([field, value]) => `${field === 'detail' ? '' : `${field}: `}${describeError(value)}`).join(' ');
         throw new Error(messages || 'The request could not be completed.');
     }
     return data;
@@ -37,6 +45,11 @@ export const fetchScannerReport = id => request(`/scanner-reports/${id}`);
 export const importScannerReport = report => request('/scanner-reports', {
     method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: report,
 });
+export const fetchFirewallSnapshots = () => request('/firewall-snapshots');
+export const importFirewallSnapshot = snapshot => request('/firewall-snapshots', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: snapshot,
+});
+export const compareFirewallSnapshots = (before, after) => request(`/firewall-snapshots/compare?${new URLSearchParams({ before, after })}`);
 export const fetchAssignableUsers = () => request('/users/assignable');
 export const fetchUsers = () => request('/users');
 export const fetchAccessHistory = () => request('/users/access-history');

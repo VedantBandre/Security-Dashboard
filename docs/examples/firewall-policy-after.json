@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "policy": "inventory-demo-proxy",
+  "version": "reviewed",
+  "exported_at": "2026-12-02T10:00:00Z",
+  "rules": [
+    {"id": "block-domains", "action": "deny", "conditions": ["ban_domains"]},
+    {"id": "check-safe-ports", "action": "deny", "conditions": ["!Safe_ports"]},
+    {"id": "block-maintenance", "action": "deny", "conditions": ["maintenance_clients"]},
+    {"id": "allow-inventory", "action": "allow", "conditions": ["localnet", "allowed_ports", "inventory_clients"]},
+    {"id": "default-deny", "action": "deny", "conditions": ["all"]}
+  ],
+  "acls": [
+    {"name": "ban_domains", "type": "dstdomain", "entries": [".retired-service.example.test"]},
+    {"name": "allowed_ports", "type": "port", "entries": ["443"]},
+    {"name": "inventory_clients", "type": "src", "entries": ["198.51.100.10/32"]},
+    {"name": "maintenance_clients", "type": "src", "entries": ["203.0.113.20/32"]}
+  ]
+}

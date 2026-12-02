@@ -137,3 +137,17 @@ class ScannerReport(models.Model):
 
     class Meta:
         ordering = ['-imported_at', '-id']
+
+
+class FirewallPolicySnapshot(models.Model):
+    policy = models.CharField(max_length=64)
+    version = models.CharField(max_length=64)
+    exported_at = models.DateTimeField()
+    imported_at = models.DateTimeField(auto_now_add=True)
+    imported_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    rules = models.JSONField()
+    acls = models.JSONField()
+
+    class Meta:
+        ordering = ['-exported_at', '-id']
+        constraints = [models.UniqueConstraint(fields=['policy', 'version'], name='unique_firewall_policy_version')]

@@ -109,6 +109,53 @@ test('the scanner report route stays private when a viewer opens its URL', async
     assert.ok(![...app.document.querySelectorAll('nav button')].some(button => button.textContent === 'Scanner reports'));
 });
 
+test('analysts can compare firewall snapshots and import JSON with their session token', async (t) => {
+    const before = { id: 21, policy: 'demo-proxy', version: 'baseline', exported_at: '2026-12-01T10:00:00Z', imported_by: 'analyst-a' };
+    const after = { ...before, id: 22, version: 'reviewed', exported_at: '2026-12-02T10:00:00Z' };
+    const next = { ...after, id: 23, version: 'latest', exported_at: '2026-12-02T11:00:00Z' };
+    const app = mount(t, (url, options) => {
+        if (url === '/firewall-snapshots' && options.method === 'POST') {
+            assert.equal(options.headers['X-CSRFToken'], 'test-csrf');
+            assert.equal(options.headers['Content-Type'], 'application/json');
+            if (options.body === '{}') return { ok: false, json: async () => ({ rules: [{ id: ['Use a stable ID.'] }] }) };
+            assert.equal(JSON.parse(options.body).version, 'latest');
+            return { ok: true, json: async () => next };
+        }
+        if (url === '/firewall-snapshots') return { ok: true, json: async () => [after, before] };
+        if (url === '/firewall-snapshots/compare?before=21&after=22') return { ok: true, json: async () => ({
+            before, after,
+            rules: { added: [{ id: 'deny-review', action: 'deny', conditions: ['internal_demo'] }], removed: [], modified: [],
+                order_changed: true, before_order: ['first', 'second'], after_order: ['second', 'first', 'deny-review'] },
+            acls: { added: [{ name: 'internal_demo', type: 'src', entries: ['198.51.100.10/32'] }], removed: [], modified: [] },
+        }) };
+        assert.fail(`Unexpected request to ${url}`);
+    }, 'light', '#firewall-policies');
+    await waitFor(() => app.document.querySelector('select')?.value === String(before.id));
+    app.click('Compare versions');
+    await waitFor(() => app.document.body.textContent.includes('Rule order changed'));
+    assert.match(app.document.body.textContent, /deny internal_demo/);
+    assert.match(app.document.body.textContent, /198\.51\.100\.10\/32/);
+    const snapshot = app.document.querySelector('textarea[name="snapshot"]');
+    const submit = () => snapshot.form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+    snapshot.value = '{}';
+    submit();
+    await waitFor(() => app.document.querySelector('[role="alert"]')?.textContent.includes('rules: id: Use a stable ID.'));
+    snapshot.value = '{"version":"latest"}';
+    submit();
+    await waitFor(() => app.document.querySelector('[role="status"]')?.textContent.includes('latest'));
+    assert.deepEqual([...app.document.querySelectorAll('select')].map(select => select.value), ['22', '23']);
+});
+
+test('viewers do not request firewall snapshots when opening the private route', async (t) => {
+    const app = mount(t, url => {
+        assert.equal(url, '/auth/session');
+        return { ok: true, json: async () => ({ user: { display_name: 'Viewer', role: 'viewer' }, csrf_token: 'test-csrf' }) };
+    }, 'light', '#firewall-policies', false);
+    await waitFor(() => app.document.body.textContent.includes('Analyst access is required.'));
+    assert.deepEqual(app.calls, ['/auth/session']);
+    assert.ok(![...app.document.querySelectorAll('nav button')].some(button => button.textContent === 'Firewall policies'));
+});
+
 test('built application renders API data, refreshes, polls, and switches tabs', async (t) => {
     const app = mount(t, success);
     await waitFor(() => app.document.querySelector('tbody tr'));
