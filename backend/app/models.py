@@ -124,3 +124,16 @@ class DemoDataset(models.Model):
     """Record successful one-time provisioning of synthetic portfolio data."""
     key = models.CharField(max_length=40, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ScannerReport(models.Model):
+    fingerprint = models.CharField(max_length=64, unique=True, editable=False)
+    target = models.CharField(max_length=255)
+    reported_at = models.CharField(max_length=19)
+    imported_at = models.DateTimeField(auto_now_add=True)
+    imported_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    finding_count = models.PositiveIntegerField()
+    findings = models.JSONField()
+
+    class Meta:
+        ordering = ['-imported_at', '-id']

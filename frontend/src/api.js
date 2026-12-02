@@ -32,6 +32,11 @@ export const fetchInvestigation = id => request(`/investigations/${id}`);
 export const createInvestigation = data => request('/investigations', jsonOptions('POST', data));
 export const updateInvestigation = (id, data) => request(`/investigations/${id}`, jsonOptions('PATCH', data));
 export const addInvestigationNote = (id, data) => request(`/investigations/${id}/notes`, jsonOptions('POST', data));
+export const fetchScannerReports = () => request('/scanner-reports');
+export const fetchScannerReport = id => request(`/scanner-reports/${id}`);
+export const importScannerReport = report => request('/scanner-reports', {
+    method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: report,
+});
 export const fetchAssignableUsers = () => request('/users/assignable');
 export const fetchUsers = () => request('/users');
 export const fetchAccessHistory = () => request('/users/access-history');

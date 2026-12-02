@@ -142,6 +142,40 @@ configuration is merged and PostgreSQL connection settings are available.
 Keep the current polling approach until data volume or responsiveness warrants
 WebSockets. Add background processing only when measured ingestion load needs it.
 
+## Companion security tools
+
+The dashboard is the review workspace for the companion tools. Each tool retains
+its own operating environment. Keep observed login events, imported scanner
+findings, and firewall policy snapshots as distinct records with their source,
+time, and operator attribution.
+
+1. **Scanner report review.** Analysts and administrators can open **Scanner
+   reports** and paste the Vulnerability Scanner's complete UTF-8 console report
+   from its `SCAN REPORT` heading through the summary. The import validates the
+   header, limits the body to 32 KiB and 100 findings, and checks severity totals.
+   It saves the origin, the scanner's local timestamp as reported, the normalized
+   findings, and import attribution. Reimporting the same normalized result
+   returns the existing report. The page lists the latest 25 reports. Review
+   authorized reports from assets you manage, and keep real reports in a private
+   workspace with controlled Analyst access.
+2. **Versioned interchange and triage.** Add a versioned JSON export to the
+   scanner and accept it through the same review workflow. Model stable finding
+   identifiers and asset references before linking individual imported findings
+   to cases. Reuse status, notes, and audit history. Preserve the source severity
+   independently of an analyst's case severity.
+3. **Firewall policy review.** Export a structured snapshot from the proxy
+   operator's environment with its policy version, export time, and ordered
+   rules. Import snapshots, compare two versions, and show additions, removals,
+   ordering changes, and potential shadowing. Keep the existing Squid service
+   and its management API on the operator side. Use synthetic snapshots and
+   proxy decisions to show the workflow in the portfolio workspace.
+4. **AWS portfolio walkthrough.** Seed a clearly labeled synthetic scanner
+   report and firewall snapshot for a read-only visitor. Add a browser check that
+   covers the review workflow and verify that imports remain Analyst operations.
+
+See the OWASP guidance for [REST request validation](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html)
+and [security logging](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html).
+
 ## Later: realistic integrations and deployment
 
 - Additional event sources with a defined ingestion schema and trusted source identity.
