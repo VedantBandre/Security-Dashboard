@@ -99,3 +99,16 @@ td { padding: 14px 18px; border-bottom: 1px solid var(--border); font-size: 11px
 @media (max-width: 800px) { .session-identity { display: none; }.topbar { gap: 10px; flex-wrap: wrap; }.nav-links { flex-wrap: wrap; } }
 .scanner-report-target { overflow-wrap: anywhere; }
 .policy-values { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.demo-entry { margin-top: 22px; }
+.demo-entry p, .guide-description { color: var(--muted); font-size: 13px; }
+.login-divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; margin: 24px 0 12px; }
+.login-divider::before, .login-divider::after { content: ''; height: 1px; background: var(--border); flex: 1; }
+.portfolio-guide { padding: 22px 24px; margin-bottom: 28px; }
+.guide-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.guide-description { margin-top: 12px; max-width: 850px; }
+.guide-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding-left: 20px; margin: 20px 0 0; }
+.guide-steps li { padding-left: 4px; }
+.guide-steps li::marker { color: var(--accent); font-weight: 650; }
+.guide-steps p { color: var(--muted); font-size: 12px; margin: 6px 0 10px; }
+@media (max-width: 800px) { .guide-steps { grid-template-columns: 1fr; gap: 16px; } .portfolio-guide { padding: 18px; } }
