@@ -24,6 +24,11 @@ class AdminPermission(BasePermission):
         return role_for(request.user) == 'admin'
 
 
+class AnalystPermission(BasePermission):
+    def has_permission(self, request, view):
+        return role_for(request.user) in {'admin', 'analyst'}
+
+
 def exception_handler(exc, context):
     from rest_framework.views import exception_handler as default_handler
     response = default_handler(exc, context)

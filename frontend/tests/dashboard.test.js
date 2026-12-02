@@ -72,6 +72,43 @@ function success(url) {
     };
 }
 
+test('analysts can import console output and review the normalized report', async (t) => {
+    const report = {
+        id: 8, target: 'https://example.test', imported_by: 'analyst-a', imported_at: '2026-12-02T12:01:00Z',
+        reported_at: '2026-12-02 12:00:00', finding_count: 1,
+        findings: [{ severity: 'medium', tag: 'WARN', message: 'Review the synthetic security configuration.' }],
+    };
+    const app = mount(t, (url, options) => {
+        if (url === '/scanner-reports' && options.method === 'POST') {
+            assert.equal(options.headers['X-CSRFToken'], 'test-csrf');
+            assert.equal(options.headers['Content-Type'], 'text/plain; charset=utf-8');
+            assert.equal(options.body, 'SCAN REPORT — https://example.test');
+            return { ok: true, json: async () => report };
+        }
+        if (url === '/scanner-reports') return { ok: true, json: async () => [] };
+        if (url === '/scanner-reports/8') return { ok: true, json: async () => report };
+        return success(url);
+    }, 'light', '#scanner-reports');
+    await waitFor(() => app.document.querySelector('button[type="submit"]') || app.document.querySelector('form button:not([disabled])'));
+    app.document.querySelector('textarea[name="report"]').value = 'SCAN REPORT — https://example.test';
+    app.document.querySelector('form').dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
+    await waitFor(() => app.document.body.textContent.includes(report.findings[0].message));
+    assert.match(app.document.body.textContent, /Imported by/);
+    assert.match(app.document.querySelector('tbody').textContent, /analyst-a/);
+    app.click('Review');
+    await waitFor(() => app.calls.includes('/scanner-reports/8'));
+});
+
+test('the scanner report route stays private when a viewer opens its URL', async (t) => {
+    const app = mount(t, (url) => {
+        assert.equal(url, '/auth/session');
+        return { ok: true, json: async () => ({ user: { display_name: 'Viewer', role: 'viewer' }, csrf_token: 'test-csrf' }) };
+    }, 'light', '#scanner-reports', false);
+    await waitFor(() => app.document.body.textContent.includes('Analyst access is required.'));
+    assert.deepEqual(app.calls, ['/auth/session']);
+    assert.ok(![...app.document.querySelectorAll('nav button')].some(button => button.textContent === 'Scanner reports'));
+});
+
 test('built application renders API data, refreshes, polls, and switches tabs', async (t) => {
     const app = mount(t, success);
     await waitFor(() => app.document.querySelector('tbody tr'));

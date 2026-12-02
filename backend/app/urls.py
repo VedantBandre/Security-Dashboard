@@ -17,6 +17,7 @@ from .investigations import (
     InvestigationView,
     NotesView,
 )
+from .scanner_reports import ScannerReportsView, ScannerReportView
 from .views import EventListView, LoginAttemptView, StatsView, SuspiciousEventsView
 
 urlpatterns = [
@@ -32,6 +33,8 @@ urlpatterns += [
     path('investigations', InvestigationsView.as_view(), name='investigations'),
     path('investigations/<int:pk>', InvestigationView.as_view(), name='investigation'),
     path('investigations/<int:pk>/notes', NotesView.as_view(), name='investigation-notes'),
+    path('scanner-reports', ScannerReportsView.as_view(), name='scanner-reports'),
+    path('scanner-reports/<int:pk>', ScannerReportView.as_view(), name='scanner-report'),
 ]
 
 urlpatterns += [
