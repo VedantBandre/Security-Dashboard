@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "policy": "inventory-demo-proxy",
+  "version": "baseline",
+  "exported_at": "2026-12-01T10:00:00Z",
+  "rules": [
+    {"id": "check-safe-ports", "action": "deny", "conditions": ["!Safe_ports"]},
+    {"id": "block-domains", "action": "deny", "conditions": ["ban_domains"]},
+    {"id": "allow-inventory", "action": "allow", "conditions": ["localnet", "allowed_ports"]},
+    {"id": "allow-legacy", "action": "allow", "conditions": ["localhost", "legacy_macs"]},
+    {"id": "default-deny", "action": "deny", "conditions": ["all"]}
+  ],
+  "acls": [
+    {"name": "ban_domains", "type": "dstdomain", "entries": [".old-demo.example.test"]},
+    {"name": "allowed_ports", "type": "port", "entries": ["443"]},
+    {"name": "legacy_macs", "type": "arp", "entries": ["02:00:5e:10:00:01"]}
+  ]
+}

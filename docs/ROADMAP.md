@@ -163,12 +163,12 @@ time, and operator attribution.
    identifiers and asset references before linking individual imported findings
    to cases. Reuse status, notes, and audit history. Preserve the source severity
    independently of an analyst's case severity.
-3. **Firewall policy review.** Export a structured snapshot from the proxy
-   operator's environment with its policy version, export time, and ordered
-   rules. Import snapshots, compare two versions, and show additions, removals,
-   ordering changes, and potential shadowing. Keep the existing Squid service
-   and its management API on the operator side. Use synthetic snapshots and
-   proxy decisions to show the workflow in the portfolio workspace.
+3. **Firewall policy review.** Analysts and administrators can import and compare
+   versioned [firewall policy snapshots](FIREWALL_POLICIES.md). The dashboard
+   shows added, removed, and modified access rules and ACLs, including changes
+   to access rule order. A shared exporter from the proxy operator tool and
+   evidence links to cases are later steps. Keep the existing Squid service and
+   its management API on the operator side.
 4. **AWS portfolio walkthrough.** Seed a clearly labeled synthetic scanner
    report and firewall snapshot for a read-only visitor. Add a browser check that
    covers the review workflow and verify that imports remain Analyst operations.

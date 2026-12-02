@@ -9,10 +9,11 @@ import LoginPage from './pages/LoginPage';
 import PortfolioGuide from './components/PortfolioGuide';
 import AccountsPage from './pages/AccountsPage';
 import ScannerReportsPage from './pages/ScannerReportsPage';
+import FirewallPoliciesPage from './pages/FirewallPoliciesPage';
 
 const pageLabels = {
   dashboard: 'Events', suspicious: 'Suspicious activity', investigations: 'Investigations',
-  'scanner-reports': 'Scanner reports', accounts: 'Accounts & access',
+  'scanner-reports': 'Scanner reports', 'firewall-policies': 'Firewall policies', accounts: 'Accounts & access',
 };
 
 function initialTheme() {
@@ -26,6 +27,7 @@ function initialTheme() {
 function pageFromHash() {
   if (location.hash === '#accounts') return 'accounts';
   if (location.hash === '#scanner-reports') return 'scanner-reports';
+  if (location.hash === '#firewall-policies') return 'firewall-policies';
   return location.hash.startsWith('#investigations') ? 'investigations' : location.hash.startsWith('#suspicious') ? 'suspicious' : 'dashboard';
 }
 
@@ -53,12 +55,13 @@ export default function App() {
   if (!user) return <><div className="login-toolbar">{themeButton}</div><LoginPage /></>;
   if (!user.role) return <div className="login-layout"><div className="panel login-card"><h1>Workspace access unavailable</h1><p>Contact an administrator to assign a role.</p><button className="btn" onClick={() => logout().catch(error => setLogoutError(error.message))}>Sign out</button>{logoutError && <p role="alert">{logoutError}</p>}</div></div>;
 
-  const canReviewReports = user.role === 'admin' || user.role === 'analyst';
+  const canReviewToolData = user.role === 'admin' || user.role === 'analyst';
   let content;
   switch (page) {
     case 'dashboard': content = <Dashboard />; break;
     case 'investigations': content = <InvestigationsPage />; break;
-    case 'scanner-reports': content = canReviewReports ? <ScannerReportsPage /> : <div className="empty">Analyst access is required.</div>; break;
+    case 'scanner-reports': content = canReviewToolData ? <ScannerReportsPage /> : <div className="empty">Analyst access is required.</div>; break;
+    case 'firewall-policies': content = canReviewToolData ? <FirewallPoliciesPage /> : <div className="empty">Analyst access is required.</div>; break;
     case 'accounts': content = user.role === 'admin' ? <AccountsPage /> : <div className="empty">Administrator access is required.</div>; break;
     default: content = <SuspiciousPage />;
   }
@@ -72,7 +75,8 @@ export default function App() {
           <button className={`nav-btn ${page === 'dashboard' ? 'active' : ''}`} aria-current={page === 'dashboard' ? 'page' : undefined} onClick={() => navigate('dashboard')}><Icon name="grid" />Events</button>
           <button className={`nav-btn ${page === 'suspicious' ? 'active' : ''}`} aria-current={page === 'suspicious' ? 'page' : undefined} onClick={() => navigate('suspicious')}><Icon name="alert" />Suspicious</button>
           <button className={`nav-btn ${page === 'investigations' ? 'active' : ''}`} aria-current={page === 'investigations' ? 'page' : undefined} onClick={() => navigate('investigations')}><Icon name="shield" />Investigations</button>
-          {canReviewReports && <button className={`nav-btn ${page === 'scanner-reports' ? 'active' : ''}`} aria-current={page === 'scanner-reports' ? 'page' : undefined} onClick={() => navigate('scanner-reports')}><Icon name="alert" />Scanner reports</button>}
+          {canReviewToolData && <button className={`nav-btn ${page === 'scanner-reports' ? 'active' : ''}`} aria-current={page === 'scanner-reports' ? 'page' : undefined} onClick={() => navigate('scanner-reports')}><Icon name="alert" />Scanner reports</button>}
+          {canReviewToolData && <button className={`nav-btn ${page === 'firewall-policies' ? 'active' : ''}`} aria-current={page === 'firewall-policies' ? 'page' : undefined} onClick={() => navigate('firewall-policies')}><Icon name="shield" />Firewall policies</button>}
           {user.role === 'admin' && <button className={`nav-btn ${page === 'accounts' ? 'active' : ''}`} aria-current={page === 'accounts' ? 'page' : undefined} onClick={() => navigate('accounts')}><Icon name="grid" />Accounts</button>}
         </nav>
         <div className="sidebar-footer"><span className="environment-dot" />{demo?.initialized_at ? 'Portfolio demo' : 'Workspace'}<span className="sidebar-note">Authentication monitoring</span></div>
