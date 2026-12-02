@@ -26,6 +26,7 @@ files automatically. Keep actual environment files and credentials out of Git.
 | `DB_SSLMODE` | Defaults to `require`; use your provider's certificate settings where available. `disable` is only for an isolated local database |
 | `DJANGO_TRUST_PROXY` | Defaults to false; trust forwarded HTTPS information only behind a controlled ingress |
 | `DJANGO_PROXY_COUNT` | Defaults to 0, so throttle identity uses the direct peer. Set to the exact trusted proxy count when your ingress supplies a sanitized `X-Forwarded-For` chain |
+| `DJANGO_ALLOW_ALB_HEALTH_PROBE` | Defaults to false. Enable on Gunicorn targets that receive ALB health probes |
 | `DJANGO_HSTS_INCLUDE_SUBDOMAINS` | Defaults to false; enable only if all subdomains use HTTPS |
 | `PORT` | Gunicorn listening port, default 8000 |
 | `PORTFOLIO_MODE` | Defaults to false; set true only for the initialized synthetic workspace to enable public read-only demo entry |
@@ -81,12 +82,23 @@ Start the image with your private environment and connect it to the ingress:
 docker run --env-file /private/path/portfolio.env -p 127.0.0.1:8000:8000 security-dashboard:portfolio
 ```
 
-Configure your platform's readiness probe to GET **`/health/`** with an allowed Host
-and the same trusted HTTPS forwarding as public requests. A successful response is
-`{"status":"ok"}`; unavailable database connectivity returns 503 without internal
-connection details. The minimal `/health/` endpoint is exempt from HTTPS redirects so internal HTTP
-probes actually test the database. All authentication and workspace routes still
-redirect HTTP to HTTPS. Host validation applies to the probe too.
+Configure your platform's readiness probe to GET **`/health/`** with an allowed
+Host. A successful response is `{"status":"ok"}`. Unavailable database
+connectivity returns 503 without internal connection details. The readiness
+endpoint is exempt from HTTPS redirects so an internal HTTP probe can check the
+database. Authentication and workspace routes still redirect HTTP to HTTPS.
+
+For AWS Application Load Balancer health checks, use HTTP, `/health/`, the
+Gunicorn traffic port, and a success matcher of `200`. The ALB supplies the
+target IP as Host. Set `DJANGO_ALLOW_ALB_HEALTH_PROBE=true` on those targets and
+allow the task port only from the ALB's security group. The exception matches
+only `GET /health/` with an IP and port matching the actual Gunicorn connection.
+Keep the public domain in `DJANGO_ALLOWED_HOSTS`. Other paths, including static
+assets, continue through normal host validation.
+
+With the option enabled locally, run
+`python scripts/check_portfolio.py http://127.0.0.1:8000 demo.example.com --alb-probe`
+against a production-mode Gunicorn server with the synthetic dataset initialized.
 
 For hosting without containers, build with `npm --prefix frontend ci` and
 `npm --prefix frontend run build`, install `backend/requirements.txt`, export the

@@ -1,11 +1,12 @@
 """Smoke-test a built deployment behind the documented trusted ingress contract.
 
 Usage: python scripts/check_portfolio.py http://127.0.0.1:8000 demo.example.com
-This internal test supplies ingress headers; it is not a public TLS certificate test.
+Add --alb-probe to test a Gunicorn target with DJANGO_ALLOW_ALB_HEALTH_PROBE=true.
+This internal test simulates ingress headers over loopback.
 """
+import argparse
 import json
 import re
-import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -18,7 +19,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def main():
-    base, host = sys.argv[1:]
+    arguments = argparse.ArgumentParser(description=__doc__)
+    arguments.add_argument('base')
+    arguments.add_argument('host')
+    arguments.add_argument('--alb-probe', action='store_true')
+    options = arguments.parse_args()
+    base, host = options.base, options.host
     parsed = urllib.parse.urlsplit(base)
     if parsed.scheme not in {'http', 'https'} or not parsed.netloc:
         raise ValueError('Provide an HTTP or HTTPS application URL.')
@@ -63,6 +69,14 @@ def main():
     _, data = request('/health/', 200)
     if json.loads(data) != {'status': 'ok'}:
         raise RuntimeError('Database health check failed.')
+    if options.alb_probe:
+        probe_headers, probe = request('/health/', 200, forwarded=False, request_host=parsed.netloc)
+        if json.loads(probe) != {'status': 'ok'} or 'no-store' not in probe_headers.get('Cache-Control', ''):
+            raise RuntimeError('ALB probe must return uncached database readiness.')
+        request('/', 400, forwarded=False, request_host=parsed.netloc)
+        request('/events', 400, forwarded=False, request_host=parsed.netloc)
+        request(assets[0], 400, forwarded=False, request_host=parsed.netloc)
+        print('ALB probe passed: the target IP works for readiness and other routes still validate Host.')
     request('/events', 403)
     request('/auth/login', 403, data=b'{}')
     request('/unknown-api', 404)
