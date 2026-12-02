@@ -1,36 +1,6 @@
 import { useEffect, useState } from 'react';
 import { compareFirewallSnapshots, fetchFirewallSnapshots, importFirewallSnapshot } from '../api';
-
-const ruleText = rule => `${rule.action} ${rule.conditions.join(' ')}`;
-const aclText = acl => [acl.type, ...acl.entries].join('\n');
-
-function ComparisonTable({ label, changes, keyField, format }) {
-  const rows = [
-    ...changes.added.map(after => ({ kind: 'Added', key: after[keyField], after })),
-    ...changes.removed.map(before => ({ kind: 'Removed', key: before[keyField], before })),
-    ...changes.modified.map(pair => ({ kind: 'Modified', key: pair.before[keyField], ...pair })),
-  ];
-  return (
-    <section className="panel" aria-label={label}>
-      <header className="panel-header"><h2>{label}</h2></header>
-      {rows.length ? <div className="table-wrapper"><table>
-        <thead><tr><th>Change</th><th>Name</th><th>Before</th><th>After</th></tr></thead>
-        <tbody>{rows.map(row => (
-          <tr key={row.key}>
-            <td>{row.kind}</td><td className="mono policy-values">{row.key}</td>
-            <td className="mono policy-values">{row.before ? format(row.before) : '—'}</td>
-            <td className="mono policy-values">{row.after ? format(row.after) : '—'}</td>
-          </tr>
-        ))}</tbody>
-      </table></div> : <p className="empty">No entries changed.</p>}
-      {changes.order_changed && <div className="case-section">
-        <h3>Rule order changed</h3>
-        <p className="policy-values"><strong>Before </strong>{changes.before_order.join(' → ')}</p>
-        <p className="policy-values"><strong>After </strong>{changes.after_order.join(' → ')}</p>
-      </div>}
-    </section>
-  );
-}
+import FirewallDiff from '../components/FirewallDiff';
 
 const snapshotLabel = snapshot => `${snapshot.policy} / ${snapshot.version}`;
 
@@ -132,8 +102,7 @@ export default function FirewallPoliciesPage() {
               <h2>{snapshotLabel(comparison.before)} → {comparison.after.version}</h2>
               <p className="section-description">Before imported by {comparison.before.imported_by} · After imported by {comparison.after.imported_by}</p>
             </section>
-            <ComparisonTable label="Access rules" changes={comparison.rules} keyField="id" format={ruleText} />
-            <ComparisonTable label="ACL groups" changes={comparison.acls} keyField="name" format={aclText} />
+            <FirewallDiff comparison={comparison} />
           </>}
         </div>
         <div className="case-aside">

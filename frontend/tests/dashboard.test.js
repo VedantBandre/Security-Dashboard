@@ -277,6 +277,7 @@ test('finding review creates a case and persists notes, assignment, resolution, 
             record.notes.push(note);
             return reply(note);
         }
+        if (url === '/investigations/42/evidence') return reply([]);
         if (url === '/investigations/42') return reply(record);
         return success(url);
     }
@@ -308,6 +309,67 @@ test('finding review creates a case and persists notes, assignment, resolution, 
     await waitFor(() => reloaded.document.body.textContent.includes('Recorded resolution'));
     assert.match(reloaded.document.body.textContent, /Reviewed the captured evidence/);
     assert.match(reloaded.document.body.textContent, /Repeated failures confirmed/);
+});
+
+test('analysts can attach findings and review the linked firewall diff from a case', async (t) => {
+    const record = { id: 9, title: 'Evidence test case', severity: 'medium', status: 'new', notes: [], history: [],
+        finding: { id: 3, ip_address: '198.51.100.10', evidence: [], title: 'Synthetic finding' } };
+    const report = { id: 4, target: 'https://inventory.example.test', reported_at: '2026-12-01 10:00:00',
+        findings: [{ severity: 'medium', message: 'A fictional scanner result.' }] };
+    const before = { id: 6, policy: 'demo-proxy', version: 'baseline' };
+    const after = { id: 7, policy: 'demo-proxy', version: 'reviewed' };
+    const attachments = [];
+    const reply = data => ({ ok: true, json: async () => structuredClone(data) });
+    const app = mount(t, (url, options) => {
+        if (url === '/investigations/9') return reply(record);
+        if (url === '/scanner-reports') return reply([report]);
+        if (url === '/scanner-reports/4') return reply(report);
+        if (url === '/firewall-snapshots') return reply([after, before]);
+        if (url === '/firewall-snapshots/compare?before=6&after=7') return reply({ before, after,
+            rules: { added: [], removed: [], modified: [], order_changed: true, before_order: ['a', 'b'], after_order: ['b', 'a'] },
+            acls: { added: [], removed: [], modified: [] } });
+        if (url === '/investigations/9/evidence' && options.method === 'POST') {
+            const data = JSON.parse(options.body);
+            assert.equal(options.headers['X-CSRFToken'], 'test-csrf');
+            const scanner = data.type === 'scanner_finding';
+            if (scanner) assert.deepEqual([data.report_id, data.finding_index], [4, 0]);
+            else assert.deepEqual([data.before_id, data.after_id], [6, 7]);
+            const item = { id: attachments.length + 1, attached_by: 'analyst-a', attached_at: event.timestamp,
+                note: data.note, source: scanner
+                    ? { type: data.type, target: report.target, finding: report.findings[0] }
+                    : { type: data.type, policy: before.policy, before_id: 6, before_version: before.version, after_id: 7, after_version: after.version } };
+            attachments.push(item);
+            return reply(item);
+        }
+        if (url === '/investigations/9/evidence') return reply(attachments);
+        return reply([]);
+    }, 'light', '#investigations/9');
+    const buttons = text => [...app.document.querySelectorAll('button')].some(button => button.textContent === text);
+    const choose = (select, value) => {
+        select.value = String(value);
+        select.dispatchEvent(new app.window.Event('change', { bubbles: true }));
+    };
+    await waitFor(() => buttons('Attach scanner finding'));
+    app.click('Attach scanner finding');
+    const scannerForm = () => app.document.querySelector('form[aria-label="Attach scanner finding"]');
+    await waitFor(() => scannerForm()?.querySelector('select option[value="4"]'));
+    choose(scannerForm().querySelector('select'), 4);
+    await waitFor(() => scannerForm().querySelector('[name="finding_index"] option[value="0"]'));
+    choose(scannerForm().querySelector('[name="finding_index"]'), 0);
+    scannerForm().querySelector('[name="note"]').value = 'Scanner evidence reviewed.';
+    app.click('Attach to case');
+    await waitFor(() => app.document.body.textContent.includes('Scanner evidence reviewed.'));
+    app.click('Attach firewall comparison');
+    const firewallForm = () => app.document.querySelector('form[aria-label="Attach firewall comparison"]');
+    await waitFor(() => firewallForm()?.querySelector('select option[value="6"]'));
+    choose(firewallForm().querySelector('select'), 6);
+    await waitFor(() => firewallForm().querySelector('[name="after_id"] option[value="7"]'));
+    choose(firewallForm().querySelector('[name="after_id"]'), 7);
+    app.click('Attach to case');
+    await waitFor(() => buttons('Review firewall diff'));
+    app.click('Review firewall diff');
+    await waitFor(() => app.document.body.textContent.includes('Rule order changed'));
+    assert.equal(attachments.length, 2);
 });
 
 test('sign-in gates data, sends CSRF, and sign-out removes the workspace', async t => {
