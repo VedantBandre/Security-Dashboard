@@ -1,0 +1,1561 @@
+[
+  {
+    "model": "app.loginevent",
+    "pk": 1,
+    "fields": {
+      "ip_address": "198.51.100.10",
+      "timestamp": "2026-12-02T03:48:46.708185+00:00",
+      "success": false,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 2,
+    "fields": {
+      "ip_address": "198.51.100.11",
+      "timestamp": "2026-12-02T03:45:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 3,
+    "fields": {
+      "ip_address": "198.51.100.12",
+      "timestamp": "2026-12-02T03:42:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 4,
+    "fields": {
+      "ip_address": "198.51.100.13",
+      "timestamp": "2026-12-02T03:39:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 5,
+    "fields": {
+      "ip_address": "198.51.100.14",
+      "timestamp": "2026-12-02T03:36:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 6,
+    "fields": {
+      "ip_address": "198.51.100.15",
+      "timestamp": "2026-12-02T03:33:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 7,
+    "fields": {
+      "ip_address": "198.51.100.10",
+      "timestamp": "2026-12-02T03:30:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 8,
+    "fields": {
+      "ip_address": "198.51.100.11",
+      "timestamp": "2026-12-02T03:27:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 9,
+    "fields": {
+      "ip_address": "198.51.100.12",
+      "timestamp": "2026-12-02T03:24:46.708185+00:00",
+      "success": false,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 10,
+    "fields": {
+      "ip_address": "198.51.100.13",
+      "timestamp": "2026-12-02T03:21:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 11,
+    "fields": {
+      "ip_address": "198.51.100.14",
+      "timestamp": "2026-12-02T03:18:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 12,
+    "fields": {
+      "ip_address": "198.51.100.15",
+      "timestamp": "2026-12-02T03:15:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 13,
+    "fields": {
+      "ip_address": "198.51.100.10",
+      "timestamp": "2026-12-02T03:12:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 14,
+    "fields": {
+      "ip_address": "198.51.100.11",
+      "timestamp": "2026-12-02T03:09:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 15,
+    "fields": {
+      "ip_address": "198.51.100.12",
+      "timestamp": "2026-12-02T03:06:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 16,
+    "fields": {
+      "ip_address": "198.51.100.13",
+      "timestamp": "2026-12-02T03:03:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 17,
+    "fields": {
+      "ip_address": "198.51.100.14",
+      "timestamp": "2026-12-02T03:00:46.708185+00:00",
+      "success": false,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 18,
+    "fields": {
+      "ip_address": "198.51.100.15",
+      "timestamp": "2026-12-02T02:57:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 19,
+    "fields": {
+      "ip_address": "198.51.100.10",
+      "timestamp": "2026-12-02T02:54:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 20,
+    "fields": {
+      "ip_address": "198.51.100.11",
+      "timestamp": "2026-12-02T02:51:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 21,
+    "fields": {
+      "ip_address": "198.51.100.12",
+      "timestamp": "2026-12-02T02:48:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 22,
+    "fields": {
+      "ip_address": "198.51.100.13",
+      "timestamp": "2026-12-02T02:45:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 23,
+    "fields": {
+      "ip_address": "198.51.100.14",
+      "timestamp": "2026-12-02T02:42:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 24,
+    "fields": {
+      "ip_address": "198.51.100.15",
+      "timestamp": "2026-12-02T02:39:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 25,
+    "fields": {
+      "ip_address": "198.51.100.10",
+      "timestamp": "2026-12-02T02:36:46.708185+00:00",
+      "success": false,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 26,
+    "fields": {
+      "ip_address": "198.51.100.11",
+      "timestamp": "2026-12-02T02:33:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 27,
+    "fields": {
+      "ip_address": "198.51.100.12",
+      "timestamp": "2026-12-02T02:30:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 28,
+    "fields": {
+      "ip_address": "198.51.100.13",
+      "timestamp": "2026-12-02T02:27:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 29,
+    "fields": {
+      "ip_address": "198.51.100.14",
+      "timestamp": "2026-12-02T02:24:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 30,
+    "fields": {
+      "ip_address": "198.51.100.15",
+      "timestamp": "2026-12-02T02:21:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 31,
+    "fields": {
+      "ip_address": "198.51.100.10",
+      "timestamp": "2026-12-02T02:18:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 32,
+    "fields": {
+      "ip_address": "198.51.100.11",
+      "timestamp": "2026-12-02T02:15:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 33,
+    "fields": {
+      "ip_address": "198.51.100.12",
+      "timestamp": "2026-12-02T02:12:46.708185+00:00",
+      "success": false,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 34,
+    "fields": {
+      "ip_address": "198.51.100.13",
+      "timestamp": "2026-12-02T02:09:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 35,
+    "fields": {
+      "ip_address": "198.51.100.14",
+      "timestamp": "2026-12-02T02:06:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 36,
+    "fields": {
+      "ip_address": "198.51.100.15",
+      "timestamp": "2026-12-02T02:03:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 37,
+    "fields": {
+      "ip_address": "198.51.100.10",
+      "timestamp": "2026-12-02T02:00:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 38,
+    "fields": {
+      "ip_address": "198.51.100.11",
+      "timestamp": "2026-12-02T01:57:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 39,
+    "fields": {
+      "ip_address": "198.51.100.12",
+      "timestamp": "2026-12-02T01:54:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 40,
+    "fields": {
+      "ip_address": "198.51.100.13",
+      "timestamp": "2026-12-02T01:51:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 41,
+    "fields": {
+      "ip_address": "198.51.100.14",
+      "timestamp": "2026-12-02T01:48:46.708185+00:00",
+      "success": false,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 42,
+    "fields": {
+      "ip_address": "198.51.100.15",
+      "timestamp": "2026-12-02T01:45:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 43,
+    "fields": {
+      "ip_address": "198.51.100.10",
+      "timestamp": "2026-12-02T01:42:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 44,
+    "fields": {
+      "ip_address": "198.51.100.11",
+      "timestamp": "2026-12-02T01:39:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 45,
+    "fields": {
+      "ip_address": "198.51.100.12",
+      "timestamp": "2026-12-02T01:36:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 46,
+    "fields": {
+      "ip_address": "198.51.100.13",
+      "timestamp": "2026-12-02T01:33:46.708185+00:00",
+      "success": true,
+      "username": "demo-alex",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 47,
+    "fields": {
+      "ip_address": "198.51.100.14",
+      "timestamp": "2026-12-02T01:30:46.708185+00:00",
+      "success": true,
+      "username": "demo-sam",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 48,
+    "fields": {
+      "ip_address": "198.51.100.15",
+      "timestamp": "2026-12-02T01:27:46.708185+00:00",
+      "success": true,
+      "username": "demo-service",
+      "is_suspicious": false
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 49,
+    "fields": {
+      "ip_address": "203.0.113.50",
+      "timestamp": "2026-12-02T03:48:46.726691+00:00",
+      "success": false,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 50,
+    "fields": {
+      "ip_address": "203.0.113.50",
+      "timestamp": "2026-12-02T03:48:46.733119+00:00",
+      "success": false,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 51,
+    "fields": {
+      "ip_address": "203.0.113.50",
+      "timestamp": "2026-12-02T03:48:46.737041+00:00",
+      "success": false,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 52,
+    "fields": {
+      "ip_address": "203.0.113.50",
+      "timestamp": "2026-12-02T03:48:46.740778+00:00",
+      "success": false,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 53,
+    "fields": {
+      "ip_address": "203.0.113.50",
+      "timestamp": "2026-12-02T03:48:46.745058+00:00",
+      "success": false,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 54,
+    "fields": {
+      "ip_address": "203.0.113.50",
+      "timestamp": "2026-12-02T03:48:46.749932+00:00",
+      "success": false,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 55,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "timestamp": "2026-12-02T03:48:46.766011+00:00",
+      "success": true,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 56,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "timestamp": "2026-12-02T03:48:46.771331+00:00",
+      "success": true,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 57,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "timestamp": "2026-12-02T03:48:46.775173+00:00",
+      "success": true,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 58,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "timestamp": "2026-12-02T03:48:46.779038+00:00",
+      "success": true,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 59,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "timestamp": "2026-12-02T03:48:46.782798+00:00",
+      "success": true,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 60,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "timestamp": "2026-12-02T03:48:46.786607+00:00",
+      "success": true,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 61,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "timestamp": "2026-12-02T03:48:46.790800+00:00",
+      "success": true,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 62,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "timestamp": "2026-12-02T03:48:46.794773+00:00",
+      "success": true,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 63,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "timestamp": "2026-12-02T03:48:46.799144+00:00",
+      "success": true,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 64,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "timestamp": "2026-12-02T03:48:46.803701+00:00",
+      "success": true,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 65,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "timestamp": "2026-12-02T03:48:46.807854+00:00",
+      "success": true,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 66,
+    "fields": {
+      "ip_address": "203.0.113.91",
+      "timestamp": "2026-12-02T03:48:46.814438+00:00",
+      "success": false,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 67,
+    "fields": {
+      "ip_address": "203.0.113.91",
+      "timestamp": "2026-12-02T03:48:46.819633+00:00",
+      "success": false,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 68,
+    "fields": {
+      "ip_address": "203.0.113.91",
+      "timestamp": "2026-12-02T03:48:46.823566+00:00",
+      "success": false,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 69,
+    "fields": {
+      "ip_address": "203.0.113.91",
+      "timestamp": "2026-12-02T03:48:46.827385+00:00",
+      "success": false,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 70,
+    "fields": {
+      "ip_address": "203.0.113.91",
+      "timestamp": "2026-12-02T03:48:46.831338+00:00",
+      "success": false,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.loginevent",
+    "pk": 71,
+    "fields": {
+      "ip_address": "203.0.113.91",
+      "timestamp": "2026-12-02T03:48:46.835426+00:00",
+      "success": false,
+      "username": "synthetic-service",
+      "is_suspicious": true
+    }
+  },
+  {
+    "model": "app.detectionfinding",
+    "pk": 1,
+    "fields": {
+      "ip_address": "203.0.113.50",
+      "rule_id": "brute_force",
+      "rule_version": 1,
+      "title": "Repeated failed logins",
+      "severity": "high",
+      "threshold": 5,
+      "observed_count": 6,
+      "window_seconds": 300,
+      "window_start": "2026-12-02T03:43:46.750450+00:00",
+      "window_end": "2026-12-02T03:48:46.750450+00:00",
+      "detected_at": "2026-12-02T03:48:46.750450+00:00",
+      "evidence": [
+        {
+          "id": 49,
+          "success": false,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.726691+00:00",
+          "ip_address": "203.0.113.50"
+        },
+        {
+          "id": 50,
+          "success": false,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.733119+00:00",
+          "ip_address": "203.0.113.50"
+        },
+        {
+          "id": 51,
+          "success": false,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.737041+00:00",
+          "ip_address": "203.0.113.50"
+        },
+        {
+          "id": 52,
+          "success": false,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.740778+00:00",
+          "ip_address": "203.0.113.50"
+        },
+        {
+          "id": 53,
+          "success": false,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.745058+00:00",
+          "ip_address": "203.0.113.50"
+        },
+        {
+          "id": 54,
+          "success": false,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.749932+00:00",
+          "ip_address": "203.0.113.50"
+        }
+      ]
+    }
+  },
+  {
+    "model": "app.detectionfinding",
+    "pk": 2,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "rule_id": "rate_abuse",
+      "rule_version": 1,
+      "title": "High login attempt rate",
+      "severity": "medium",
+      "threshold": 10,
+      "observed_count": 11,
+      "window_seconds": 60,
+      "window_start": "2026-12-02T03:47:46.808308+00:00",
+      "window_end": "2026-12-02T03:48:46.808308+00:00",
+      "detected_at": "2026-12-02T03:48:46.808308+00:00",
+      "evidence": [
+        {
+          "id": 55,
+          "success": true,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.766011+00:00",
+          "ip_address": "203.0.113.77"
+        },
+        {
+          "id": 56,
+          "success": true,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.771331+00:00",
+          "ip_address": "203.0.113.77"
+        },
+        {
+          "id": 57,
+          "success": true,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.775173+00:00",
+          "ip_address": "203.0.113.77"
+        },
+        {
+          "id": 58,
+          "success": true,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.779038+00:00",
+          "ip_address": "203.0.113.77"
+        },
+        {
+          "id": 59,
+          "success": true,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.782798+00:00",
+          "ip_address": "203.0.113.77"
+        },
+        {
+          "id": 60,
+          "success": true,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.786607+00:00",
+          "ip_address": "203.0.113.77"
+        },
+        {
+          "id": 61,
+          "success": true,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.790800+00:00",
+          "ip_address": "203.0.113.77"
+        },
+        {
+          "id": 62,
+          "success": true,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.794773+00:00",
+          "ip_address": "203.0.113.77"
+        },
+        {
+          "id": 63,
+          "success": true,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.799144+00:00",
+          "ip_address": "203.0.113.77"
+        },
+        {
+          "id": 64,
+          "success": true,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.803701+00:00",
+          "ip_address": "203.0.113.77"
+        },
+        {
+          "id": 65,
+          "success": true,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.807854+00:00",
+          "ip_address": "203.0.113.77"
+        }
+      ]
+    }
+  },
+  {
+    "model": "app.detectionfinding",
+    "pk": 3,
+    "fields": {
+      "ip_address": "203.0.113.91",
+      "rule_id": "brute_force",
+      "rule_version": 1,
+      "title": "Repeated failed logins",
+      "severity": "high",
+      "threshold": 5,
+      "observed_count": 6,
+      "window_seconds": 300,
+      "window_start": "2026-12-02T03:43:46.835862+00:00",
+      "window_end": "2026-12-02T03:48:46.835862+00:00",
+      "detected_at": "2026-12-02T03:48:46.835862+00:00",
+      "evidence": [
+        {
+          "id": 66,
+          "success": false,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.814438+00:00",
+          "ip_address": "203.0.113.91"
+        },
+        {
+          "id": 67,
+          "success": false,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.819633+00:00",
+          "ip_address": "203.0.113.91"
+        },
+        {
+          "id": 68,
+          "success": false,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.823566+00:00",
+          "ip_address": "203.0.113.91"
+        },
+        {
+          "id": 69,
+          "success": false,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.827385+00:00",
+          "ip_address": "203.0.113.91"
+        },
+        {
+          "id": 70,
+          "success": false,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.831338+00:00",
+          "ip_address": "203.0.113.91"
+        },
+        {
+          "id": 71,
+          "success": false,
+          "username": "synthetic-service",
+          "timestamp": "2026-12-02T03:48:46.835426+00:00",
+          "ip_address": "203.0.113.91"
+        }
+      ]
+    }
+  },
+  {
+    "model": "app.detectioncursor",
+    "pk": 1,
+    "fields": {
+      "ip_address": "203.0.113.50",
+      "rule_id": "brute_force",
+      "finding": 1
+    }
+  },
+  {
+    "model": "app.detectioncursor",
+    "pk": 2,
+    "fields": {
+      "ip_address": "203.0.113.50",
+      "rule_id": "rate_abuse",
+      "finding": null
+    }
+  },
+  {
+    "model": "app.detectioncursor",
+    "pk": 3,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "rule_id": "brute_force",
+      "finding": null
+    }
+  },
+  {
+    "model": "app.detectioncursor",
+    "pk": 4,
+    "fields": {
+      "ip_address": "203.0.113.77",
+      "rule_id": "rate_abuse",
+      "finding": 2
+    }
+  },
+  {
+    "model": "app.detectioncursor",
+    "pk": 5,
+    "fields": {
+      "ip_address": "203.0.113.91",
+      "rule_id": "brute_force",
+      "finding": 3
+    }
+  },
+  {
+    "model": "app.detectioncursor",
+    "pk": 6,
+    "fields": {
+      "ip_address": "203.0.113.91",
+      "rule_id": "rate_abuse",
+      "finding": null
+    }
+  },
+  {
+    "model": "app.investigation",
+    "pk": 1,
+    "fields": {
+      "finding": 1,
+      "title": "Demo: Repeated failed logins — 203.0.113.50",
+      "severity": "high",
+      "status": "investigating",
+      "owner": "demo-analyst",
+      "owner_user": [
+        "demo-analyst"
+      ],
+      "disposition": "",
+      "closure_reason": "",
+      "created_at": "2026-12-02T03:48:46.842740+00:00",
+      "updated_at": "2026-12-02T03:48:46.844202+00:00",
+      "resolved_at": null,
+      "revision": 2
+    }
+  },
+  {
+    "model": "app.investigation",
+    "pk": 2,
+    "fields": {
+      "finding": 2,
+      "title": "Demo: High login attempt rate — 203.0.113.77",
+      "severity": "medium",
+      "status": "resolved",
+      "owner": "demo-analyst",
+      "owner_user": [
+        "demo-analyst"
+      ],
+      "disposition": "benign",
+      "closure_reason": "Synthetic scheduled service activity; these events were generated for the portfolio walkthrough.",
+      "created_at": "2026-12-02T03:48:46.846245+00:00",
+      "updated_at": "2026-12-02T03:48:46.848470+00:00",
+      "resolved_at": "2026-12-02T03:48:46.848423+00:00",
+      "revision": 3
+    }
+  },
+  {
+    "model": "app.investigation",
+    "pk": 3,
+    "fields": {
+      "finding": 3,
+      "title": "Demo: Repeated failed logins — 203.0.113.91",
+      "severity": "high",
+      "status": "new",
+      "owner": "demo-analyst",
+      "owner_user": [
+        "demo-analyst"
+      ],
+      "disposition": "",
+      "closure_reason": "",
+      "created_at": "2026-12-02T03:48:46.849385+00:00",
+      "updated_at": "2026-12-02T03:48:46.849391+00:00",
+      "resolved_at": null,
+      "revision": 1
+    }
+  },
+  {
+    "model": "app.investigationnote",
+    "pk": 1,
+    "fields": {
+      "investigation": 1,
+      "author_user": [
+        "demo-analyst"
+      ],
+      "author": "demo-analyst",
+      "text": "Synthetic portfolio example: reviewed the captured events and compared them with the expected demo workload.",
+      "created_at": "2026-12-02T03:48:46.845270+00:00"
+    }
+  },
+  {
+    "model": "app.investigationnote",
+    "pk": 2,
+    "fields": {
+      "investigation": 2,
+      "author_user": [
+        "demo-analyst"
+      ],
+      "author": "demo-analyst",
+      "text": "Synthetic portfolio example: reviewed the captured events and compared them with the expected demo workload.",
+      "created_at": "2026-12-02T03:48:46.847866+00:00"
+    }
+  },
+  {
+    "model": "app.auditentry",
+    "pk": 1,
+    "fields": {
+      "investigation": 1,
+      "actor_user": [
+        "portfolio-admin"
+      ],
+      "actor": "portfolio-admin",
+      "action": "created",
+      "before": {},
+      "after": {
+        "owner": "demo-analyst",
+        "title": "Demo: Repeated failed logins — 203.0.113.50",
+        "status": "new",
+        "revision": 1,
+        "severity": "high",
+        "disposition": "",
+        "owner_user_id": 3,
+        "closure_reason": ""
+      },
+      "created_at": "2026-12-02T03:48:46.843605+00:00"
+    }
+  },
+  {
+    "model": "app.auditentry",
+    "pk": 2,
+    "fields": {
+      "investigation": 1,
+      "actor_user": [
+        "demo-analyst"
+      ],
+      "actor": "demo-analyst",
+      "action": "updated",
+      "before": {
+        "owner": "demo-analyst",
+        "title": "Demo: Repeated failed logins — 203.0.113.50",
+        "status": "new",
+        "revision": 1,
+        "severity": "high",
+        "disposition": "",
+        "owner_user_id": 3,
+        "closure_reason": ""
+      },
+      "after": {
+        "owner": "demo-analyst",
+        "title": "Demo: Repeated failed logins — 203.0.113.50",
+        "status": "investigating",
+        "revision": 2,
+        "severity": "high",
+        "disposition": "",
+        "owner_user_id": 3,
+        "closure_reason": ""
+      },
+      "created_at": "2026-12-02T03:48:46.844836+00:00"
+    }
+  },
+  {
+    "model": "app.auditentry",
+    "pk": 3,
+    "fields": {
+      "investigation": 1,
+      "actor_user": [
+        "demo-analyst"
+      ],
+      "actor": "demo-analyst",
+      "action": "note_added",
+      "before": {},
+      "after": {
+        "note_id": 1
+      },
+      "created_at": "2026-12-02T03:48:46.845842+00:00"
+    }
+  },
+  {
+    "model": "app.auditentry",
+    "pk": 4,
+    "fields": {
+      "investigation": 2,
+      "actor_user": [
+        "portfolio-admin"
+      ],
+      "actor": "portfolio-admin",
+      "action": "created",
+      "before": {},
+      "after": {
+        "owner": "demo-analyst",
+        "title": "Demo: High login attempt rate — 203.0.113.77",
+        "status": "new",
+        "revision": 1,
+        "severity": "medium",
+        "disposition": "",
+        "owner_user_id": 3,
+        "closure_reason": ""
+      },
+      "created_at": "2026-12-02T03:48:46.846655+00:00"
+    }
+  },
+  {
+    "model": "app.auditentry",
+    "pk": 5,
+    "fields": {
+      "investigation": 2,
+      "actor_user": [
+        "demo-analyst"
+      ],
+      "actor": "demo-analyst",
+      "action": "updated",
+      "before": {
+        "owner": "demo-analyst",
+        "title": "Demo: High login attempt rate — 203.0.113.77",
+        "status": "new",
+        "revision": 1,
+        "severity": "medium",
+        "disposition": "",
+        "owner_user_id": 3,
+        "closure_reason": ""
+      },
+      "after": {
+        "owner": "demo-analyst",
+        "title": "Demo: High login attempt rate — 203.0.113.77",
+        "status": "investigating",
+        "revision": 2,
+        "severity": "medium",
+        "disposition": "",
+        "owner_user_id": 3,
+        "closure_reason": ""
+      },
+      "created_at": "2026-12-02T03:48:46.847512+00:00"
+    }
+  },
+  {
+    "model": "app.auditentry",
+    "pk": 6,
+    "fields": {
+      "investigation": 2,
+      "actor_user": [
+        "demo-analyst"
+      ],
+      "actor": "demo-analyst",
+      "action": "note_added",
+      "before": {},
+      "after": {
+        "note_id": 2
+      },
+      "created_at": "2026-12-02T03:48:46.848183+00:00"
+    }
+  },
+  {
+    "model": "app.auditentry",
+    "pk": 7,
+    "fields": {
+      "investigation": 2,
+      "actor_user": [
+        "demo-analyst"
+      ],
+      "actor": "demo-analyst",
+      "action": "resolved",
+      "before": {
+        "owner": "demo-analyst",
+        "title": "Demo: High login attempt rate — 203.0.113.77",
+        "status": "investigating",
+        "revision": 2,
+        "severity": "medium",
+        "disposition": "",
+        "owner_user_id": 3,
+        "closure_reason": ""
+      },
+      "after": {
+        "owner": "demo-analyst",
+        "title": "Demo: High login attempt rate — 203.0.113.77",
+        "status": "resolved",
+        "revision": 3,
+        "severity": "medium",
+        "disposition": "benign",
+        "owner_user_id": 3,
+        "closure_reason": "Synthetic scheduled service activity; these events were generated for the portfolio walkthrough."
+      },
+      "created_at": "2026-12-02T03:48:46.849006+00:00"
+    }
+  },
+  {
+    "model": "app.auditentry",
+    "pk": 8,
+    "fields": {
+      "investigation": 3,
+      "actor_user": [
+        "portfolio-admin"
+      ],
+      "actor": "portfolio-admin",
+      "action": "created",
+      "before": {},
+      "after": {
+        "owner": "demo-analyst",
+        "title": "Demo: Repeated failed logins — 203.0.113.91",
+        "status": "new",
+        "revision": 1,
+        "severity": "high",
+        "disposition": "",
+        "owner_user_id": 3,
+        "closure_reason": ""
+      },
+      "created_at": "2026-12-02T03:48:46.849735+00:00"
+    }
+  },
+  {
+    "model": "app.scannerreport",
+    "pk": 1,
+    "fields": {
+      "fingerprint": "5e1a513e77a4cac6790224d0c39d637b195aecd7e5b733facad9090106108276",
+      "target": "https://inventory-demo.example.test",
+      "reported_at": "2026-12-01 15:00:00",
+      "imported_at": "2026-12-02T04:06:07.146035+00:00",
+      "imported_by": [
+        "portfolio-admin"
+      ],
+      "finding_count": 2,
+      "findings": [
+        {
+          "tag": "WARN",
+          "message": "Review response policy for the synthetic inventory service.",
+          "severity": "medium"
+        },
+        {
+          "tag": "INFO",
+          "message": "Sample transport configuration recorded.",
+          "severity": "none"
+        }
+      ]
+    }
+  },
+  {
+    "model": "app.firewallpolicysnapshot",
+    "pk": 1,
+    "fields": {
+      "policy": "inventory-demo-proxy",
+      "version": "baseline",
+      "exported_at": "2026-12-01T10:00:00+00:00",
+      "imported_at": "2026-12-02T04:15:06.296323+00:00",
+      "imported_by": [
+        "portfolio-admin"
+      ],
+      "rules": [
+        {
+          "id": "check-safe-ports",
+          "action": "deny",
+          "conditions": [
+            "!Safe_ports"
+          ]
+        },
+        {
+          "id": "block-domains",
+          "action": "deny",
+          "conditions": [
+            "ban_domains"
+          ]
+        },
+        {
+          "id": "allow-inventory",
+          "action": "allow",
+          "conditions": [
+            "localnet",
+            "allowed_ports"
+          ]
+        },
+        {
+          "id": "allow-legacy",
+          "action": "allow",
+          "conditions": [
+            "localhost",
+            "legacy_macs"
+          ]
+        },
+        {
+          "id": "default-deny",
+          "action": "deny",
+          "conditions": [
+            "all"
+          ]
+        }
+      ],
+      "acls": [
+        {
+          "name": "allowed_ports",
+          "type": "port",
+          "entries": [
+            "443"
+          ]
+        },
+        {
+          "name": "ban_domains",
+          "type": "dstdomain",
+          "entries": [
+            ".old-demo.example.test"
+          ]
+        },
+        {
+          "name": "legacy_macs",
+          "type": "arp",
+          "entries": [
+            "02:00:5e:10:00:01"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "model": "app.firewallpolicysnapshot",
+    "pk": 2,
+    "fields": {
+      "policy": "inventory-demo-proxy",
+      "version": "reviewed",
+      "exported_at": "2026-12-02T10:00:00+00:00",
+      "imported_at": "2026-12-02T04:15:06.307964+00:00",
+      "imported_by": [
+        "portfolio-admin"
+      ],
+      "rules": [
+        {
+          "id": "block-domains",
+          "action": "deny",
+          "conditions": [
+            "ban_domains"
+          ]
+        },
+        {
+          "id": "check-safe-ports",
+          "action": "deny",
+          "conditions": [
+            "!Safe_ports"
+          ]
+        },
+        {
+          "id": "block-maintenance",
+          "action": "deny",
+          "conditions": [
+            "maintenance_clients"
+          ]
+        },
+        {
+          "id": "allow-inventory",
+          "action": "allow",
+          "conditions": [
+            "localnet",
+            "allowed_ports",
+            "inventory_clients"
+          ]
+        },
+        {
+          "id": "default-deny",
+          "action": "deny",
+          "conditions": [
+            "all"
+          ]
+        }
+      ],
+      "acls": [
+        {
+          "name": "allowed_ports",
+          "type": "port",
+          "entries": [
+            "443"
+          ]
+        },
+        {
+          "name": "ban_domains",
+          "type": "dstdomain",
+          "entries": [
+            ".retired-service.example.test"
+          ]
+        },
+        {
+          "name": "inventory_clients",
+          "type": "src",
+          "entries": [
+            "198.51.100.10/32"
+          ]
+        },
+        {
+          "name": "maintenance_clients",
+          "type": "src",
+          "entries": [
+            "203.0.113.20/32"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "model": "app.investigationevidence",
+    "pk": 1,
+    "fields": {
+      "investigation": 1,
+      "attached_by": [
+        "portfolio-admin"
+      ],
+      "attached_at": "2026-12-02T04:44:53.537898+00:00",
+      "note": "Synthetic demo: review the sample inventory service finding as part of this investigation.",
+      "scanner_report": 1,
+      "scanner_finding_index": 0,
+      "policy_before": null,
+      "policy_after": null
+    }
+  },
+  {
+    "model": "app.investigationevidence",
+    "pk": 2,
+    "fields": {
+      "investigation": 1,
+      "attached_by": [
+        "portfolio-admin"
+      ],
+      "attached_at": "2026-12-02T04:44:53.552990+00:00",
+      "note": "Synthetic demo: compare access rules and ACLs before and after the reviewed proxy change.",
+      "scanner_report": null,
+      "scanner_finding_index": null,
+      "policy_before": 1,
+      "policy_after": 2
+    }
+  }
+]

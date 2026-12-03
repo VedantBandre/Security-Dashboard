@@ -128,6 +128,22 @@ Populate synthetic events using one-off `python manage.py seed_demo` commands fo
 an investigating case and a resolved case with clear demo notes. These commands
 append records; running them on each startup would duplicate your dataset.
 
+### Restore the saved portfolio walkthrough
+
+Point Django at a fresh PostgreSQL database and set two new private passwords in
+`PORTFOLIO_ADMIN_PASSWORD` and `PORTFOLIO_VIEWER_PASSWORD`. Then run from the
+repository root with the backend dependencies installed:
+
+```bash
+PORTFOLIO_PROVISION=false python backend/manage.py release_portfolio
+python backend/manage.py provision_portfolio --restore-saved-demo
+```
+
+The fixture preserves the original synthetic event timestamps, case history,
+scanner report, firewall snapshots, and evidence links. Sign in as
+`portfolio-admin` to view the restricted evidence. The fixture contains no
+passwords, sessions, or database credentials.
+
 ## Verify before sharing
 
 1. Open the public HTTPS URL and confirm the sign-in screen and assets load.
