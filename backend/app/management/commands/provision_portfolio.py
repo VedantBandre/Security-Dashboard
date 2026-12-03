@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -14,16 +15,23 @@ from app.investigations import snapshot
 from app.models import (
     AuditEntry,
     DemoDataset,
+    DetectionCursor,
     DetectionFinding,
+    FirewallPolicySnapshot,
     Investigation,
     InvestigationNote,
     LoginEvent,
+    ScannerReport,
 )
 from app.services import ingest_login
 
 
 class Command(BaseCommand):
     help = 'Provision synthetic portfolio accounts, events, and cases once, only in an empty database.'
+
+    def add_arguments(self, parser):
+        parser.add_argument('--restore-saved-demo', action='store_true',
+                            help='Restore the saved synthetic portfolio including investigation evidence.')
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -34,6 +42,9 @@ class Command(BaseCommand):
         User = get_user_model()
         if User.objects.exists() or LoginEvent.objects.exists() or DetectionFinding.objects.exists():
             raise CommandError('Portfolio provisioning requires an empty database; existing data was not changed.')
+        restore_saved_demo = options['restore_saved_demo']
+        if restore_saved_demo and any(model.objects.exists() for model in (DetectionCursor, ScannerReport, FirewallPolicySnapshot)):
+            raise CommandError('Demo restoration requires an empty database; existing data was not changed.')
         passwords = {}
         for name in ['PORTFOLIO_ADMIN_PASSWORD', 'PORTFOLIO_VIEWER_PASSWORD']:
             password = os.environ.get(name, '')
@@ -51,6 +62,17 @@ class Command(BaseCommand):
         # Attribution account for synthetic case examples; it cannot sign in.
         analyst = User.objects.create_user(username='demo-analyst', first_name='Demo', last_name='Analyst')
         set_role(analyst, 'analyst')
+        if restore_saved_demo:
+            call_command('loaddata', 'saved_portfolio_demo', verbosity=0)
+            history = list(AuditEntry.objects.all())
+            # The audit JSON stores numeric owner IDs alongside the account name.
+            for entry in history:
+                for state in (entry.before, entry.after):
+                    if state.get('owner') == analyst.username:
+                        state['owner_user_id'] = analyst.pk
+            AuditEntry.objects.bulk_update(history, ['before', 'after'])
+            self.stdout.write(self.style.SUCCESS('Saved synthetic portfolio restored, including investigation evidence.'))
+            return
         now = timezone.now()
         for index in range(48):
             LoginEvent.objects.create(ip_address=f'198.51.100.{10 + index % 6}', username=['demo-alex', 'demo-sam', 'demo-service'][index % 3],
