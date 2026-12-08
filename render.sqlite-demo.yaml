@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: security-dashboard-sqlite-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: deploy/render-sqlite-demo
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: sh bin/start_sqlite_demo.sh
+    autoDeployTrigger: checksPass
+    healthCheckPath: /health/
+    numInstances: 1
+    envVars:
+      - key: DJANGO_TRUST_PROXY
+        value: "true"
+      - key: PORTFOLIO_SECRET_SEED
+        generateValue: true
+      - key: PORTFOLIO_ADMIN_PASSWORD
+        generateValue: true
+      - key: PORTFOLIO_VIEWER_PASSWORD
+        generateValue: true

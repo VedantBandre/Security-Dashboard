@@ -283,6 +283,10 @@ For a separate API origin, set `VITE_API_BASE` before starting/building the fron
 
 ## Portfolio hosting
 
+For a shareable synthetic demo on one free Render service, use the
+[SQLite demo walkthrough](docs/RENDER-SQLITE.md). It rebuilds the saved dataset
+on startup and needs no external database.
+
 With `PORTFOLIO_MODE=true` and the sample workspace initialized, visitors can choose
 **Explore demo** on the sign-in page without credentials. A three-step guide points
 to event details, finding evidence, and the Cases tab, including a resolved sample

@@ -58,6 +58,24 @@ class ProductionConfigurationTests(SimpleTestCase):
         self.assertEqual(settings['SECURE_PROXY_SSL_HEADER'], ('HTTP_X_FORWARDED_PROTO', 'https'))
         self.assertEqual(settings['REST_FRAMEWORK']['NUM_PROXIES'], 1)
 
+    def test_hosted_demo_uses_secure_settings_and_explicit_sqlite_file(self):
+        filepath = str(Path(__file__).resolve().with_name('synthetic.sqlite3'))
+        env = self.environment() | {
+            'DJANGO_ENV': 'portfolio-demo', 'PORTFOLIO_MODE': 'true', 'PORTFOLIO_SQLITE_PATH': filepath,
+        }
+        settings = self.load(env)
+        self.assertEqual(settings['DATABASES']['default']['NAME'], Path(filepath))
+        self.assertEqual(settings['DATABASES']['default']['ENGINE'], 'django.db.backends.sqlite3')
+        self.assertFalse(settings['DEBUG'])
+        self.assertTrue(settings['SECURE_SSL_REDIRECT'])
+        self.assertTrue(settings['SESSION_COOKIE_SECURE'])
+        for changes in [
+            {'PORTFOLIO_SQLITE_PATH': ''}, {'PORTFOLIO_SQLITE_PATH': 'relative.sqlite3'},
+            {'DB_ENGINE': 'postgresql'}, {'PORTFOLIO_MODE': 'false'},
+        ]:
+            with self.subTest(changes=changes), self.assertRaises(ImproperlyConfigured):
+                self.load(env | changes)
+
     def test_development_remains_local_sqlite(self):
         settings = self.load({})
         self.assertTrue(settings['DEBUG'])
