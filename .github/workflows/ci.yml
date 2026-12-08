@@ -173,3 +173,21 @@ jobs:
       - name: Container logs
         if: always()
         run: docker logs portfolio
+      - name: Launch and verify the hosted SQLite demo
+        run: |
+          export PORTFOLIO_SECRET_SEED=$(openssl rand -base64 32)
+          export PORTFOLIO_ADMIN_PASSWORD=$(openssl rand -base64 32)
+          export PORTFOLIO_VIEWER_PASSWORD=$(openssl rand -base64 32)
+          docker run --detach --name portfolio-sqlite --network host \
+            -e PORT=8001 -e DJANGO_TRUST_PROXY=true -e RENDER_EXTERNAL_HOSTNAME=demo.example.com \
+            -e PORTFOLIO_SECRET_SEED -e PORTFOLIO_ADMIN_PASSWORD -e PORTFOLIO_VIEWER_PASSWORD \
+            security-dashboard:ci sh bin/start_sqlite_demo.sh
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 \
+            -H 'Host: demo.example.com' http://127.0.0.1:8001/health/
+          python3 scripts/check_portfolio.py http://127.0.0.1:8001 demo.example.com --saved-demo
+      - name: SQLite container logs
+        if: failure()
+        run: |
+          if docker container inspect portfolio-sqlite >/dev/null 2>&1; then
+            docker logs portfolio-sqlite
+          fi

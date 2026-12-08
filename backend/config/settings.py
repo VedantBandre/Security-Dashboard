@@ -12,9 +12,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 PORTFOLIO_MODE = boolean('PORTFOLIO_MODE')
 
 ENVIRONMENT = os.environ.get('DJANGO_ENV', 'development')
-if ENVIRONMENT not in {'development', 'production'}:
-    raise ImproperlyConfigured('DJANGO_ENV must be development or production.')
-PRODUCTION = ENVIRONMENT == 'production'
+if ENVIRONMENT not in {'development', 'production', 'portfolio-demo'}:
+    raise ImproperlyConfigured('DJANGO_ENV must be development, production, or portfolio-demo.')
+PRODUCTION = ENVIRONMENT != 'development'
+PORTFOLIO_SQLITE_DEMO = ENVIRONMENT == 'portfolio-demo'
 DEBUG = not PRODUCTION
 DEVELOPMENT_SECRET = 'django-insecure-@34jw7w%vr1xm00f1-su2w!b281ov@d@mu*lvz%e-i1c+xyh=5'  # noqa: S105 -- Public local-development key.
 SECRET_KEY = required('DJANGO_SECRET_KEY') if PRODUCTION else os.environ.get('DJANGO_SECRET_KEY', DEVELOPMENT_SECRET)
@@ -79,9 +80,13 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
-DB_ENGINE = os.environ.get('DB_ENGINE', 'postgresql' if PRODUCTION else 'sqlite')
-if DB_ENGINE not in {'sqlite', 'postgresql'} or (PRODUCTION and DB_ENGINE != 'postgresql'):
-    raise ImproperlyConfigured('Use DB_ENGINE=postgresql in production; sqlite is for local development.')
+DB_ENGINE = os.environ.get('DB_ENGINE', 'postgresql' if ENVIRONMENT == 'production' else 'sqlite')
+if DB_ENGINE not in {'sqlite', 'postgresql'}:
+    raise ImproperlyConfigured('DB_ENGINE must be sqlite or postgresql.')
+if ENVIRONMENT == 'production' and DB_ENGINE != 'postgresql':
+    raise ImproperlyConfigured('Production requires DB_ENGINE=postgresql.')
+if PORTFOLIO_SQLITE_DEMO and (DB_ENGINE != 'sqlite' or not PORTFOLIO_MODE):
+    raise ImproperlyConfigured('The hosted demo requires SQLite and PORTFOLIO_MODE=true.')
 if DB_ENGINE == 'postgresql':
     DATABASES = {'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -92,7 +97,12 @@ if DB_ENGINE == 'postgresql':
         'OPTIONS': {'sslmode': os.environ.get('DB_SSLMODE', 'require'), 'connect_timeout': 5},
     }}
 else:
-    DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / 'db.sqlite3'}}
+    sqlite_path = BASE_DIR / 'db.sqlite3'
+    if PORTFOLIO_SQLITE_DEMO:
+        sqlite_path = Path(required('PORTFOLIO_SQLITE_PATH'))
+        if not sqlite_path.is_absolute():
+            raise ImproperlyConfigured('PORTFOLIO_SQLITE_PATH must be an absolute path.')
+    DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': sqlite_path}}
 
 # Production workers share throttle state through the database cache table.
 CACHES = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache', 'LOCATION': 'workspace_cache'}} if PRODUCTION else {

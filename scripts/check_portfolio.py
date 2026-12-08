@@ -6,6 +6,7 @@ This internal test simulates ingress headers over loopback.
 """
 import argparse
 import json
+import os
 import re
 import urllib.error
 import urllib.parse
@@ -23,6 +24,8 @@ def main():
     arguments.add_argument('base')
     arguments.add_argument('host')
     arguments.add_argument('--alb-probe', action='store_true')
+    arguments.add_argument('--saved-demo', action='store_true',
+                           help='Verify the restored cases and linked evidence using PORTFOLIO_ADMIN_PASSWORD.')
     options = arguments.parse_args()
     base, host = options.base, options.host
     parsed = urllib.parse.urlsplit(base)
@@ -99,14 +102,31 @@ def main():
         raise RuntimeError('Expected the initialized sample events.')
     request('/users', 403, authenticated=True)
     request('/investigations', 403, data=b'{}', authenticated=True, token=guest['csrf_token'])
+    if options.saved_demo:
+        _, cases = request('/investigations', 200, authenticated=True)
+        cases = json.loads(cases)
+        if sorted(case['status'] for case in cases) != ['investigating', 'new', 'resolved']:
+            raise RuntimeError('Expected the three saved cases.')
+        request(f"/investigations/{cases[0]['id']}/evidence", 403, authenticated=True)
     _, signed_out = request('/auth/logout', 200, data=b'{}', authenticated=True, token=guest['csrf_token'])
-    if json.loads(signed_out)['user'] is not None:
+    signed_out = json.loads(signed_out)
+    if signed_out['user'] is not None:
         raise RuntimeError('Sign-out must clear public access.')
     request('/events', 403, authenticated=True)
     headers, _ = request('/', 301, forwarded=False)
     if not headers.get('Location', '').startswith('https://'):
         raise RuntimeError('HTTP must redirect to HTTPS.')
     print('Portfolio smoke check passed: frontend assets, database health, host validation, HTTPS redirect, CSRF, public Viewer entry, read-only permissions, and sign-out.')
+    if options.saved_demo:
+        payload = {'username': 'portfolio-admin', 'password': os.environ['PORTFOLIO_ADMIN_PASSWORD']}
+        request('/auth/login', 200, data=json.dumps(payload).encode(), authenticated=True, token=signed_out['csrf_token'])
+        sources = []
+        for case in cases:
+            _, evidence = request(f"/investigations/{case['id']}/evidence", 200, authenticated=True)
+            sources.extend(item['source']['type'] for item in json.loads(evidence))
+        if sorted(sources) != ['firewall_comparison', 'scanner_finding']:
+            raise RuntimeError('Expected both saved investigation evidence links.')
+        print('Saved demo smoke check passed: three cases and both private evidence links.')
 
 
 if __name__ == '__main__':
