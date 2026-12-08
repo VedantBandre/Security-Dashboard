@@ -4,11 +4,13 @@
 
 [![CI](https://github.com/VedantBandre/Security-Dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/VedantBandre/Security-Dashboard/actions/workflows/ci.yml)
 
-Security Dashboard is a local SOC demo built with **React, Vite, Django REST Framework, and SQLite**. It turns reported login activity into searchable events, captures evidence when detection rules trigger, and lets analysts track investigations through to a recorded resolution.
+Security Dashboard is a SOC demo built with **React, Vite, Django REST Framework, and SQLite**. It turns reported login activity into searchable events, captures evidence when detection rules trigger, and lets analysts track investigations through to a recorded resolution.
+
+Select **Explore demo** to browse the synthetic workspace in read-only mode. [Open the live demo](https://security-dashboard-sqlite-demo-7jo3.onrender.com/)
 
 ![Events overview with activity charts, source IPs, and searchable login events](docs/screenshots/events.png)
 
-> Screenshots show the real application with synthetic accounts and documentation-range IP addresses. The project is a single-workspace local demo; public production deployment remains future work.
+> Screenshots show the real application with synthetic accounts and documentation-range IP addresses.
 
 ## Contents
 
