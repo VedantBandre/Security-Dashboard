@@ -1,5 +1,7 @@
 # Share the SQLite portfolio demo on Render
 
+The public demo runs on Render’s Free plan. [Open the live SQLite demo](https://security-dashboard-sqlite-demo-7jo3.onrender.com/)
+
 One Docker web service serves the React frontend and Django API on the same HTTPS
 URL. No database service or frontend project is required.
 
