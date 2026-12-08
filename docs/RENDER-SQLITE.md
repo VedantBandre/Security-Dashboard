@@ -7,7 +7,7 @@ URL. No database service or frontend project is required.
 
 1. In the [Render Dashboard](https://dashboard.render.com/), select **New → Blueprint**
    and connect the Security Dashboard repository.
-2. Select branch `deploy/render-sqlite-demo`, and enter `render.sqlite-demo.yaml`
+2. Select branch `main`, and enter `render.sqlite-demo.yaml`
    as the **Blueprint Path**. Review the plan before applying. It should contain
    one **Free** web service in Frankfurt.
 3. Apply the Blueprint. When the service is live, open the assigned
