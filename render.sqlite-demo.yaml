@@ -4,7 +4,7 @@ services:
     runtime: docker
     plan: free
     region: frankfurt
-    branch: deploy/render-sqlite-demo
+    branch: main
     dockerfilePath: ./Dockerfile
     dockerContext: .
     dockerCommand: sh bin/start_sqlite_demo.sh
