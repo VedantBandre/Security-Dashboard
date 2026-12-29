@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 
+import { useSession } from '../auth/SessionContext';
+
 export default function usePolling(fetchData, initialData) {
+    const { user, demo } = useSession();
+    const savedSample = user?.role === 'viewer' && Boolean(demo?.initialized_at);
     const [state, setState] = useState({
         data: initialData,
         loading: true,
@@ -30,12 +34,12 @@ export default function usePolling(fetchData, initialData) {
         }
 
         load();
-        const id = setInterval(load, 5000);
+        const id = savedSample ? null : setInterval(load, 5000);
         return () => {
             active = false;
-            clearInterval(id);
+            if (id !== null) clearInterval(id);
         };
-    }, [fetchData, refreshCount]);
+    }, [fetchData, refreshCount, savedSample]);
 
     return { ...state, refresh: () => setRefreshCount((count) => count + 1) };
 }
