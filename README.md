@@ -8,7 +8,7 @@ Security Dashboard is a SOC demo built with **React, Vite, Django REST Framework
 
 Select **Explore demo** to browse the synthetic workspace in read-only mode. [Open the live demo](https://security-dashboard-sqlite-demo-7jo3.onrender.com/)
 
-![Events overview with activity charts, source IPs, and searchable login events](docs/screenshots/events.png)
+![Read-only case inbox with the six events behind an alert](docs/screenshots/cases.png)
 
 > Screenshots show the real application with synthetic accounts and documentation-range IP addresses.
 
@@ -33,10 +33,10 @@ Select **Explore demo** to browse the synthetic workspace in read-only mode. [Op
 | --- | --- | --- |
 | Monitoring | See event counts, hourly activity, and the busiest source IPs | **Events** |
 | Event exploration | Search, filter, page through results, inspect raw records, and export CSV | **Events → Details** |
-| Suspicious activity | Review events flagged by the detection rules | **Suspicious** |
-| Detection evidence | Read the rule, threshold, observed count, time window, and captured events | **Investigations → Findings** |
-| Case management | Open a case, assign an analyst, set severity, and track status | **Investigations → Cases** |
-| Decisions and history | Add attributed notes, resolve with a reason, and reopen cases | **Open case** |
+| Suspicious activity | Review events flagged by the detection rules | **Alerts → Flagged events** |
+| Detection evidence | Read the rule, threshold, observed count, time window, and captured events | **Alerts → Findings** |
+| Case management | Open a case, assign an analyst, set severity, and track status | **Cases** |
+| Decisions and history | Add attributed notes, resolve with a reason, and reopen cases | **Cases → Notes / Manage** |
 | Portfolio walkthrough | Enter the synthetic demo without credentials and follow events, evidence, and case decisions | **Explore demo**, when enabled |
 | Account administration | Provision accounts, change roles, deactivate access, and review access history | **Accounts**, administrator only |
 | Appearance | Switch between light and dark mode; remember your choice locally | Top-right theme button |
@@ -123,13 +123,15 @@ python backend/manage.py seed_demo --scenario rate-abuse --ip 203.0.113.77
 
 The command **appends** data and never resets existing records. Reusing an IP can combine activity with earlier events and is subject to the finding cooldowns below. This command is a trusted local operator tool; network ingestion requires administrator authentication.
 
-The Events view refreshes every five seconds. Use **Refresh** to update it immediately; refresh the investigation queue when looking for a newly generated finding.
+The Events view refreshes every five seconds outside the saved read-only demo. Use **Refresh** to update it immediately; refresh the investigation queue when looking for a newly generated finding.
 
 ## Workspace guide
 
 ### Events: monitor and explore
 
-The overview cards count total, successful, failed, and suspicious **events**, rather than distinct sources or findings. Charts show hourly activity over the last 24 hours and top source IPs.
+The overview counts total, successful, failed and suspicious **events** and lists the busiest source IPs. The chart shows 24 hourly intervals. The read-only demo shows 24 ten-minute intervals ending with the latest sample event. Its time filters also use the sample clock.
+
+![Events overview with activity charts, source IPs, and searchable login events](docs/screenshots/events.png)
 
 Use the event explorer to:
 
@@ -146,7 +148,7 @@ Filtering, charts, and paging currently run in the browser over the API's full e
 
 ### Suspicious: triage flagged activity
 
-Open **Suspicious** to focus on flagged events. The same search, filters, inspection, and export tools help you narrow down a source before reviewing its finding.
+Open **Alerts → Flagged events** to focus on flagged events. The timeline shows up to eight sources from the latest 200 flagged events with timestamps. Select a lane to filter the table by source IP. The table and CSV export cover the full filtered result.
 
 ![Suspicious activity workspace with flagged login events](docs/screenshots/suspicious.png)
 
@@ -154,7 +156,7 @@ A flag indicates that a rule triggered for the source. It is a prompt for review
 
 ### Findings: understand why a rule fired
 
-Open **Investigations → Findings**. Search the queue and filter by severity, then choose **Review finding**.
+Open **Alerts → Findings**. Search the queue and filter by severity, then choose **Review finding**.
 
 ![Findings queue showing source IPs, severity, and evidence counts](docs/screenshots/findings.png)
 
@@ -166,15 +168,19 @@ Use **View source login history** to compare the evidence with broader activity.
 
 ### Cases: coordinate the investigation
 
-Switch to **Investigations → Cases** to see case status and assigned owners. Search by title, source IP, or owner, and narrow the queue by severity and status.
+Switch to **Cases** to see case status and assigned owners. Search by title, source IP, or owner, and narrow the queue by severity and status.
 
-![Cases queue with assigned owners and investigation statuses](docs/screenshots/cases.png)
+Choose a case to open its evidence next to the inbox. On a phone, use **Case inbox** to return to the list. The header search opens case and event results on demand.
 
-Inside a case, assign an active analyst or administrator, adjust severity, and choose **Start investigation**. Add notes describing the evidence you reviewed and your next steps. Notes and changes retain the authenticated author's identity and time.
+When the evidence names a single account, **View account** shows its sign-ins by source IP. Select a source to see cases for that IP. Those cases can also involve other accounts.
 
-![Open investigation with evidence, analyst notes, assignment controls, and decision history](docs/screenshots/investigation.png)
+![Account sign-ins grouped by source with a resolved case selected](docs/screenshots/account-view.png)
 
-To resolve an investigating case, select **True positive**, **False positive**, or **Benign activity**, and supply a closure reason. The saved decision appears alongside the evidence and history.
+Choose **Start investigation** and use **Manage** to assign an active analyst or administrator and adjust severity. Add notes describing the evidence you reviewed and your next steps. Notes and changes retain the authenticated author's identity and time.
+
+![Analyst view with linked firewall and scanner evidence](docs/screenshots/investigation.png)
+
+To resolve an investigating case, open **Manage**, select **True positive**, **False positive**, or **Benign activity**, and supply a closure reason. The saved decision appears alongside the evidence and history.
 
 ![Resolved investigation with its recorded disposition and closure reason](docs/screenshots/resolution.png)
 
@@ -202,7 +208,7 @@ Use **Dark mode** or **Light mode** at the top right, including on the sign-in s
 
 1. Generate the `brute-force` sample activity above.
 2. In **Events**, search for `203.0.113.50` and inspect a failed attempt.
-3. Open **Investigations → Findings**, refresh, and review the brute-force finding for that source.
+3. Open **Alerts → Findings**, refresh, and review the brute-force finding for that source.
 4. Check the six captured failures and the five-minute detection window.
 5. Choose **Open investigation**, assign an analyst account, and start investigating.
 6. Add a note explaining what you observed and what you checked.
@@ -290,10 +296,7 @@ For a shareable synthetic demo on one free Render service, use the
 on startup and needs no external database.
 
 With `PORTFOLIO_MODE=true` and the sample workspace initialized, visitors can choose
-**Explore demo** on the sign-in page without credentials. A three-step guide points
-to event details, finding evidence, and the Cases tab, including a resolved sample
-with notes and audit history. Visitors have read-only access; administrators use
-normal private account sign-in. The guide can be hidden and reopened.
+**Explore demo** on the sign-in page without credentials. The inbox opens an investigation with captured evidence. Select **Read-only demo** in the header to open the walkthrough. Visitors can review alerts, cases and decisions. Administrators sign in with private accounts.
 
 ![Read-only portfolio workspace with its guided walkthrough](docs/screenshots/portfolio-walkthrough.jpg)
 
@@ -392,4 +395,4 @@ The default settings enable DEBUG, use a publicly known development secret, conf
 
 The production configuration and container are implemented. Public hosting still needs private runtime secrets, a correctly configured HTTPS ingress, infrastructure, backups, monitoring, and ingress abuse controls. Email recovery/verification and MFA are also future work. Automated checks reduce risk but do not certify production readiness.
 
-The portfolio walkthrough and one-click read-only entry are ready. Public hosting remains deferred until a dedicated database is available. **Server-side event search and pagination** remains the next application scaling milestone. See the [development roadmap](docs/ROADMAP.md) for the proposed delivery order.
+The public demo runs on Render with a saved synthetic dataset. **Server-side event search and pagination** remains the next application scaling milestone. See the [development roadmap](docs/ROADMAP.md) for the proposed delivery order.
