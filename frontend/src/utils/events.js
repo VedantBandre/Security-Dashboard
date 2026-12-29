@@ -4,7 +4,7 @@ export function filterEvents(events, { query, result, detection, period }, now =
   return events.filter((event) => {
     const matchesQuery =
       !needle ||
-      [event.ip_address, event.username || '', String(event.id)].some((value) => value.toLowerCase().includes(needle));
+      [event.ip_address, event.username || '', event.service || '', String(event.id)].some((value) => value.toLowerCase().includes(needle));
     const matchesResult = result === 'all' || event.success === (result === 'success');
     const matchesDetection = detection === 'all' || event.is_suspicious === (detection === 'flagged');
     const timestamp = new Date(event.timestamp).getTime();
@@ -25,13 +25,20 @@ export function eventsCsv(events) {
     return `"${text.replaceAll('"', '""')}"`;
   };
   return [
-    'id,timestamp,ip_address,username,success,is_suspicious',
+    'id,timestamp,ip_address,username,success,is_suspicious,service',
     ...events.map((event) =>
-      [event.id, event.timestamp, event.ip_address, event.username, event.success, event.is_suspicious]
+      [event.id, event.timestamp, event.ip_address, event.username, event.success, event.is_suspicious, event.service]
         .map(cell)
         .join(','),
     ),
   ].join('\r\n');
+}
+
+// The fictional handover and the frozen detection windows both use UTC.
+export function eventTime(value, sample) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return 'Unavailable';
+  return sample ? date.toISOString().slice(0, 19).replace('T', ' ') + ' UTC' : date.toLocaleString();
 }
 
 export function sampleEnd(events) {

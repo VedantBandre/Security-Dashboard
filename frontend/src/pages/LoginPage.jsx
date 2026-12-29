@@ -85,7 +85,11 @@ export default function LoginPage() {
       <main className="login-access">
         <div className="login-card">
           <h2>Welcome back</h2>
-          <p>{demo?.available ? 'Sign in or explore a sample investigation.' : 'Sign in to your workspace.'}</p>
+          <p>{demo?.available
+            ? demo.organization
+              ? 'Sign in or explore the ' + demo.organization + ' security team’s inbox.'
+              : 'Sign in or explore a sample investigation.'
+            : 'Sign in to your workspace.'}</p>
           {(error || sessionError) && (
             <div className="error-banner" role="alert">
               {error || sessionError}

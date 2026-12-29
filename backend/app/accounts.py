@@ -60,7 +60,11 @@ def portfolio_access():
     viewer = User.objects.filter(username='portfolio-viewer', is_active=True).first() if dataset else None
     if role_for(viewer) != 'viewer':
         viewer = None
-    return viewer, {'available': viewer is not None, 'initialized_at': dataset.created_at.isoformat() if dataset else None}
+    return viewer, {
+        'available': viewer is not None,
+        'initialized_at': dataset.created_at.isoformat() if dataset else None,
+        'organization': dataset.organization if dataset else '',
+    }
 
 
 def session_data(request):

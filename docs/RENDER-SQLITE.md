@@ -15,13 +15,13 @@ URL. No database service or frontend project is required.
    **Explore demo** and inspect the Events and Cases screens. Share the service URL.
 
 Render generates the secret and demo passwords. Keep them private. Visitors can
-explore the 71 synthetic events and three cases with the read-only Viewer session.
-The scanner report, two firewall snapshots and both case evidence links are also
-restored and are available when you sign in privately as `portfolio-admin` using
+explore [E Corp’s five-day sample](ECORP.md) with 659 synthetic sign-ins and seven investigations as a read-only Viewer.
+The Inventory case links a simulated report and a comparison of two warehouse proxy snapshots.
+Review both privately as `portfolio-admin` using
 `PORTFOLIO_ADMIN_PASSWORD` from the service's **Environment** page.
 
-Startup creates a fresh temporary SQLite database, applies migrations and reloads
-the saved fixture before Gunicorn starts. Edits and sessions reset on restarts and
+Startup creates a fresh temporary SQLite database, applies migrations and runs
+`provision_portfolio` before Gunicorn starts. Edits and sessions reset on restarts and
 redeploys. The archived dates stay the same, so use **All time** in Events to
 see the full dataset. Render's Free plan sleeps after 15 minutes without traffic
 and the first visit may take about a minute. See

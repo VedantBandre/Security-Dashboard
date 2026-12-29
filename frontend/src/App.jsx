@@ -147,7 +147,7 @@ export default function App() {
         <Brand />
         <WorkspaceSearch />
         <div className="session-actions">
-          {demo?.initialized_at && <PortfolioGuide role={user.role} />}
+          {demo?.initialized_at && <PortfolioGuide role={user.role} organization={demo.organization} />}
           {themeButton}
           <details
             className="profile"

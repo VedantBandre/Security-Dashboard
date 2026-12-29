@@ -98,15 +98,25 @@ def main():
     if guest['user']['username'] != 'portfolio-viewer' or guest['user']['role'] != 'viewer':
         raise RuntimeError('Public entry must only authenticate the demo Viewer.')
     _, events = request('/events', 200, authenticated=True)
-    if len(json.loads(events)) != 71:
-        raise RuntimeError('Expected the initialized sample events.')
+    events = json.loads(events)
+    if guest['demo'].get('organization') != 'E Corp' or len(events) != 659:
+        raise RuntimeError('Expected the full E Corp workweek.')
+    if not {'Microsoft Entra ID', 'Samba · fs-fin-02', 'GitLab'}.issubset({row['service'] for row in events}):
+        raise RuntimeError('Expected cloud, file server and engineering sign-ins.')
     request('/users', 403, authenticated=True)
     request('/investigations', 403, data=b'{}', authenticated=True, token=guest['csrf_token'])
     if options.saved_demo:
         _, cases = request('/investigations', 200, authenticated=True)
         cases = json.loads(cases)
-        if sorted(case['status'] for case in cases) != ['investigating', 'new', 'resolved']:
-            raise RuntimeError('Expected the three saved cases.')
+        if sorted(case['status'] for case in cases) != ['investigating'] * 2 + ['new'] + ['resolved'] * 4:
+            raise RuntimeError('Expected seven E Corp investigations across all three states.')
+        finance = next(case for case in cases if 'Entra ID' in case['title'])
+        _, detail = request(f"/investigations/{finance['id']}", 200, authenticated=True)
+        captured = json.loads(detail)['finding']['evidence']
+        if len(captured) != 6 or any(row['success'] or row['service'] != 'Microsoft Entra ID' for row in captured):
+            raise RuntimeError('Expected six captured Finance failures.')
+        if not any(row['ip_address'] == finance['finding']['ip_address'] and row['success'] for row in events):
+            raise RuntimeError('Expected a separate successful sign-in in source history.')
         request(f"/investigations/{cases[0]['id']}/evidence", 403, authenticated=True)
     _, signed_out = request('/auth/logout', 200, data=b'{}', authenticated=True, token=guest['csrf_token'])
     signed_out = json.loads(signed_out)
@@ -126,7 +136,7 @@ def main():
             sources.extend(item['source']['type'] for item in json.loads(evidence))
         if sorted(sources) != ['firewall_comparison', 'scanner_finding']:
             raise RuntimeError('Expected both saved investigation evidence links.')
-        print('Saved demo smoke check passed: three cases and both private evidence links.')
+        print('Saved demo smoke check passed: seven cases and both private evidence links.')
 
 
 if __name__ == '__main__':

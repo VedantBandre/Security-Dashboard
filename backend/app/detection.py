@@ -28,7 +28,7 @@ def evaluate_rules(ip_address, now=None, rules=RULES):
             events = events.filter(success=False)
         if events.count() <= rule['threshold']:
             continue
-        evidence = list(events.order_by('timestamp', 'id').values('id', 'ip_address', 'username', 'timestamp', 'success'))
+        evidence = list(events.order_by('timestamp', 'id').values('id', 'ip_address', 'username', 'service', 'timestamp', 'success'))
         if len(evidence) > rule['threshold']:
             matches.append((rule, start, now, evidence))
     return matches
@@ -39,10 +39,10 @@ def is_suspicious(ip_address):
 
 
 @transaction.atomic
-def record_findings(ip_address):
+def record_findings(ip_address, *, now=None):
     """Freeze evidence once per source/rule cooldown, without extending that cooldown."""
     from .models import DetectionCursor, DetectionFinding
-    now = timezone.now()
+    now = now or timezone.now()
     findings = []
     # Always lock in the same order, including rules not currently triggered.
     for rule in RULES:

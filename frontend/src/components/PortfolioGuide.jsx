@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import Icon from './Icon';
 
-export default function PortfolioGuide({ role }) {
+export default function PortfolioGuide({ role, organization }) {
   const ref = useRef(null);
   return (
     <>
@@ -16,9 +16,18 @@ export default function PortfolioGuide({ role }) {
             <Icon name="close" />
           </button>
         </div>
-        <p>These are saved synthetic events. {role === 'viewer' && 'You have read-only access.'}</p>
+        <p>
+          {organization === 'E Corp'
+            ? 'Follow a week on the fictional E Corp security team. All sign-ins and case notes are synthetic.'
+            : 'These are saved synthetic events.'}{' '}
+          {role === 'viewer' && 'You have read-only access.'}
+        </p>
         <div className="guide-steps">
-          {[
+          {(organization === 'E Corp' ? [
+            ['events', 'Explore events', 'Search for elena.rossi and compare her usual sign-ins with the Friday afternoon session.'],
+            ['investigations', 'Review findings', 'Compare six failed sign-ins in five minutes with eleven successful sign-ins in one minute.'],
+            ['cases', 'Follow a case', 'Open the Finance case. Compare Evidence with Source history, then check Notes for the pending verification.'],
+          ] : [
             ['events', 'Explore events', 'Filter sign-ins by account or source and inspect an event.'],
             [
               'investigations',
@@ -26,7 +35,7 @@ export default function PortfolioGuide({ role }) {
               'See which rule triggered an alert and review the captured evidence.',
             ],
             ['cases', 'Follow a case', 'Open a resolved case to read the decision, notes and history.'],
-          ].map(([key, title, detail]) => (
+          ]).map(([key, title, detail]) => (
             <button
               key={key}
               aria-label={title}

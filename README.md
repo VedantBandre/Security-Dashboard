@@ -6,7 +6,9 @@
 
 Security Dashboard is a SOC demo built with **React, Vite, Django REST Framework, and SQLite**. It turns reported login activity into searchable events, captures evidence when detection rules trigger, and lets analysts track investigations through to a recorded resolution.
 
-Select **Explore demo** to browse the synthetic workspace in read-only mode. [Open the live demo](https://security-dashboard-sqlite-demo-7jo3.onrender.com/)
+[Open the live demo](https://security-dashboard-sqlite-demo-7jo3.onrender.com/) and select **Explore demo** to join E Corp’s fictional security team in read-only mode. Five workdays include 659 synthetic sign-ins across nine services, seven investigations and 13 analyst notes.
+
+**Try the Finance case.** Six Microsoft Entra ID sign-ins failed from the same IP. Open **Source history** to find a later success, then read **Notes** to see what the analyst still needs to confirm. [Follow the two-minute walkthrough](docs/ECORP.md).
 
 ![Read-only case inbox with the six events behind an alert](docs/screenshots/cases.png)
 
@@ -135,7 +137,7 @@ The overview counts total, successful, failed and suspicious **events** and list
 
 Use the event explorer to:
 
-1. Search for an IP address, username, or event ID.
+1. Search by IP address, username, service or event ID.
 2. Combine result, detection flag, and time-range filters.
 3. Browse 25-row pages.
 4. Choose **Details** to view a record, including its raw JSON.
@@ -172,13 +174,13 @@ Switch to **Cases** to see case status and assigned owners. Search by title, sou
 
 Choose a case to open its evidence next to the inbox. On a phone, use **Case inbox** to return to the list. The header search opens case and event results on demand.
 
-When the evidence names a single account, **View account** shows its sign-ins by source IP. Select a source to see cases for that IP. Those cases can also involve other accounts.
+Select an account name in the evidence table to view its sign-ins by source IP. For a single account, **View account** opens the same view. Select a source to see cases for that IP. Those cases can also involve other accounts.
 
-![Account sign-ins grouped by source with a resolved case selected](docs/screenshots/account-view.png)
+![Samba service account history with the ledger sync resolution](docs/screenshots/account-view.png)
 
 Choose **Start investigation** and use **Manage** to assign an active analyst or administrator and adjust severity. Add notes describing the evidence you reviewed and your next steps. Notes and changes retain the authenticated author's identity and time.
 
-![Analyst view with linked firewall and scanner evidence](docs/screenshots/investigation.png)
+![Staff view with linked firewall and scanner evidence](docs/screenshots/investigation.png)
 
 To resolve an investigating case, open **Manage**, select **True positive**, **False positive**, or **Benign activity**, and supply a closure reason. The saved decision appears alongside the evidence and history.
 
@@ -268,7 +270,7 @@ Paths below have no trailing slash. Workspace reads require a signed-in account 
 | --- | --- | --- |
 | GET | `/auth/session` | Current user or null, plus a CSRF token; available before sign-in |
 | POST | `/auth/login`, `/auth/logout` | Sign in / out with CSRF protection |
-| POST | `/login-attempt` | Report `ip`, `success`, optional `username`; administrator |
+| POST | `/login-attempt` | Administrators report `ip` and `success` with optional `username` and `service` (up to 80 characters for the service) |
 | GET | `/events`, `/suspicious`, `/stats` | Event lists and event counts; workspace roles |
 | GET | `/findings`, `/findings/<id>` | Finding summaries and captured evidence; workspace roles |
 | GET/POST | `/investigations` | Read queue / create from `finding_id`; creation requires analyst/admin |
@@ -292,7 +294,7 @@ For a separate API origin, set `VITE_API_BASE` before starting/building the fron
 ## Portfolio hosting
 
 For a shareable synthetic demo on one free Render service, use the
-[SQLite demo walkthrough](docs/RENDER-SQLITE.md). It rebuilds the saved dataset
+[SQLite demo walkthrough](docs/RENDER-SQLITE.md). It rebuilds the E Corp dataset
 on startup and needs no external database.
 
 With `PORTFOLIO_MODE=true` and the sample workspace initialized, visitors can choose
@@ -395,4 +397,4 @@ The default settings enable DEBUG, use a publicly known development secret, conf
 
 The production configuration and container are implemented. Public hosting still needs private runtime secrets, a correctly configured HTTPS ingress, infrastructure, backups, monitoring, and ingress abuse controls. Email recovery/verification and MFA are also future work. Automated checks reduce risk but do not certify production readiness.
 
-The public demo runs on Render with a saved synthetic dataset. **Server-side event search and pagination** remains the next application scaling milestone. See the [development roadmap](docs/ROADMAP.md) for the proposed delivery order.
+The public demo runs on Render with a reproducible synthetic dataset. **Server-side event search and pagination** remains the next application scaling milestone. See the [development roadmap](docs/ROADMAP.md) for the proposed delivery order.

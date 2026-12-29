@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JSDOM, VirtualConsole } from 'jsdom';
-import { eventsCsv, filterEvents } from '../src/utils/events.js';
+import { eventsCsv, eventTime, filterEvents } from '../src/utils/events.js';
 
 const html = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
 const entry = html.match(/<script[^>]*src="([^"]+)"/);
@@ -212,9 +212,14 @@ test('combined filters handle time boundaries and CSV safely escapes event field
     const old = { ...event, id: 2, timestamp: '2026-10-06T10:00:00Z', success: true };
     const filters = { query: '10.0.0', result: 'failed', detection: 'flagged', period: '24h' };
     assert.deepEqual(filterEvents([recent, old], filters, now), [recent]);
+    assert.equal(eventTime('2026-12-11T14:22:00+01:00', true), '2026-12-11 13:22:00 UTC');
+    assert.equal(eventTime(now, false), new Date(now).toLocaleString());
+    const labeled = { ...recent, service: 'Samba · fs-fin-02' };
+    assert.deepEqual(filterEvents([labeled, recent], { ...filters, query: 'SAMBA' }, now), [labeled]);
+    assert.match(eventsCsv([{ ...recent, service: '=1+2' }]), /"'=1\+2"$/);
     assert.deepEqual(filterEvents([recent], { ...filters, result: 'success' }, now), []);
     assert.match(eventsCsv([recent]), /"'=HYPERLINK\(""example""\)"/);
-    assert.ok(eventsCsv([recent]).startsWith('id,timestamp,ip_address,username,success,is_suspicious\r\n'));
+    assert.ok(eventsCsv([recent]).startsWith('id,timestamp,ip_address,username,success,is_suspicious,service\r\n'));
 });
 
 test('failed requests do not show an all-clear and manual refresh recovers', async (t) => {
@@ -495,7 +500,7 @@ test('untrusted event fields render as text without injecting markup', async t =
 });
 
 test('portfolio visitor enters the read-only case inbox and can open the guide and sample chart', async (t) => {
-    const demo = { available: true, initialized_at: '2026-10-09T10:00:00Z' };
+    const demo = { available: true, initialized_at: '2026-10-09T10:00:00Z', organization: 'E Corp' };
     let loggedIn = false;
     const app = mount(t, (url, options) => {
         if (url === '/auth/demo-login') {
@@ -509,13 +514,15 @@ test('portfolio visitor enters the read-only case inbox and can open the guide a
         return success(url);
     }, undefined, '', false);
     await waitFor(() => app.document.querySelector('.demo-entry'));
+    assert.match(app.document.body.textContent, /E Corp/);
     app.click('Explore demo');
     await waitFor(() => app.document.querySelector('.case-list'));
+    assert.match(app.document.querySelector('.case-list').textContent, /E Corp/);
     assert.equal(app.intervals.size, 0, 'Saved demos do not poll continuously');
     assert.match(app.document.body.textContent, /Read-only demo/);
     assert.ok(![...app.document.querySelectorAll('button')].some(button => button.textContent === 'Accounts'));
     app.click('Read-only demo');
-    assert.ok(app.document.querySelector('dialog[open] .guide-steps'));
+    assert.match(app.document.querySelector('dialog[open] .guide-steps').textContent, /elena\.rossi/);
     app.document.querySelector('dialog[open] .guide-steps button:first-child').click();
     await waitFor(() => app.document.querySelector('.activity-chart'));
     assert.match(app.document.querySelector('.activity-chart').getAttribute('aria-label'), /1 login events/);
@@ -540,7 +547,7 @@ test('guest cases show rule evidence, source-linked cases and exact account acti
     const reply = data => ({ok:true, json:async () => data});
     const cases = ['investigating','resolved','new'].map((status,i) => ({
         id: i+1, status, title: 'Review ' + (i+1), severity: i === 1 ? 'medium' : 'high',
-        finding: {id:i+1, ip_address:event.ip_address, title:'Failures', evidence:[event], observed_count:1,
+        finding: {id:i+1, ip_address:event.ip_address, title:'Failures', evidence:[{...event,service:'Microsoft Entra ID'}], observed_count:1,
             threshold:0, rule_id:'brute_force', rule_version:1, window_seconds:300,
             window_start:event.timestamp, window_end:event.timestamp, detected_at:event.timestamp},
         notes:[{id:1, author:'analyst', text:'Saved sample',created_at:event.timestamp}], history:[],
@@ -556,6 +563,8 @@ test('guest cases show rule evidence, source-linked cases and exact account acti
     }, null, '', false);
     await waitFor(() => app.document.querySelector('.trigger-row'));
     assert.equal(app.document.querySelector('.case-heading h1').textContent,'Review 1');
+    assert.match(app.document.querySelector('.trigger-row').textContent, /Microsoft Entra ID/);
+    assert.equal(app.document.querySelector('.trigger-row a').getAttribute('href'), '#events?account=alice');
     assert.equal(app.document.querySelector('.case-reader form'), null);
     assert.equal(app.document.querySelectorAll('.case-row').length,3);
     const select = app.document.querySelector('[aria-label="Case status filter"]');
@@ -574,12 +583,16 @@ test('guest cases show rule evidence, source-linked cases and exact account acti
 
 test('workspace search only fetches on demand and links to a single exact event', async t => {
     const app = mount(t, url => ({ok:true, json:async () => url === '/investigations' ? [] :
-        url === '/stats' ? {} : [event,{...event,id:11,username:'bob'}]}));
+        url === '/stats' ? {} : [{...event,service:'Samba'},{...event,id:11,username:'bob'}]}));
     await waitFor(() => app.document.querySelector('tbody tr'));
     assert.ok(!app.calls.includes('/investigations'));
     app.document.querySelector('[aria-label="Search workspace"]').click();
     await waitFor(() => app.document.querySelector('dialog[open] a'));
     const input = app.document.querySelector('dialog[open] input');
+    Object.getOwnPropertyDescriptor(app.window.HTMLInputElement.prototype, 'value').set.call(input, 'samba');
+    input.dispatchEvent(new app.window.Event('input', { bubbles: true }));
+    await waitFor(() => app.document.querySelectorAll('dialog[open] a').length === 1);
+    assert.match(app.document.querySelector('dialog[open] a').textContent, /Samba/);
     Object.getOwnPropertyDescriptor(app.window.HTMLInputElement.prototype, 'value').set.call(input, '#1');
     input.dispatchEvent(new app.window.Event('input', { bubbles: true }));
     await waitFor(() => app.document.querySelectorAll('dialog[open] a').length === 1);

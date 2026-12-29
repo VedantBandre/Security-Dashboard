@@ -1,4 +1,4 @@
-import { sampleEnd } from '../utils/events';
+import { eventTime, sampleEnd } from '../utils/events';
 import AccountView from '../components/AccountView';
 import { fetchEvents, fetchStats } from '../api';
 import EventWorkspace from '../components/EventWorkspace';
@@ -35,7 +35,7 @@ export default function Dashboard({ sample, params }) {
               <h1>Security overview</h1>
               <p>
                 {end
-                  ? 'Sample ending ' + new Date(end).toLocaleString()
+                  ? 'Sample ending ' + eventTime(end, sample)
                   : 'Monitor sign-ins and investigate suspicious sources.'}
               </p>
             </div>

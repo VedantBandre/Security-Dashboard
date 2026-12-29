@@ -8,11 +8,11 @@ import {
 } from '../api';
 import usePolling from '../hooks/usePolling';
 import Icon from './Icon';
+import { eventTime } from '../utils/events';
 import CaseEvidence from './CaseEvidence';
 import { labels, displayTitle, openCase, number } from '../utils/cases';
 
 const utc = (value) => new Date(value).toISOString().slice(0, 19).replace('T', ' ');
-const time = (value) => new Date(value).toLocaleString();
 function viewSource(ip) {
   location.hash = 'events?source=' + encodeURIComponent(ip);
 }
@@ -45,11 +45,16 @@ function Evidence({ finding }) {
                   {i === threshold && <span className="sr-only"> (threshold exceeded)</span>}
                 </td>
                 <td className="mono">
-                  <time dateTime={event.timestamp} title={time(event.timestamp)}>
+                  <time dateTime={event.timestamp} title={utc(event.timestamp) + ' UTC'}>
                     {new Date(event.timestamp).toISOString().slice(11, 23)}
                   </time>
                 </td>
-                <td>{event.username || 'Not provided'}</td>
+                <td>
+                  {event.username ? (
+                    <a href={'#events?account=' + encodeURIComponent(event.username)}>{event.username}</a>
+                  ) : 'Not provided'}
+                  {event.service && <small className="record-id">{event.service}</small>}
+                </td>
                 <td>
                   <span className={event.success ? 'positive' : 'negative'}>
                     <Icon name={event.success ? 'check' : 'close'} size={15} />
@@ -130,7 +135,8 @@ export function FindingReview({ id, onBack, onOpen, canWrite }) {
   );
 }
 
-export default function CaseDetail({ id, canWrite, users, previous, next, compare, refresh }) {
+export default function CaseDetail({ id, canWrite, users, previous, next, compare, refresh, isDemo }) {
+  const time = (value) => eventTime(value, isDemo);
   const [tab, setTab] = useState('Evidence');
   const [copyStatus, setCopyStatus] = useState('');
   const [caseData, setCaseData] = useState(null);

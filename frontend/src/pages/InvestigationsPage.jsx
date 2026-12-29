@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { fetchFindings, fetchInvestigations, fetchAssignableUsers } from '../api';
 import usePolling from '../hooks/usePolling';
 import Icon from '../components/Icon';
+import { eventTime } from '../utils/events';
 import { useSession } from '../auth/SessionContext';
 import CaseDetail, { FindingReview } from '../components/CaseDetail';
 import { labels, displayTitle, number, openCase } from '../utils/cases';
@@ -62,6 +63,7 @@ function matching(rows, { query, severity, status }) {
 const defaults = { query: '', status: 'all', severity: 'all' };
 
 function CaseInbox({ caseId, canWrite, isDemo }) {
+  const { demo } = useSession();
   const {
     data: { cases, users },
     loading,
@@ -83,7 +85,10 @@ function CaseInbox({ caseId, canWrite, isDemo }) {
     <div className={'inbox' + (showDetail ? ' showing-detail' : '')}>
       <aside className="case-list" aria-label="Case inbox">
         <div className="inbox-heading">
-          <h2>Case inbox</h2>
+          <div>
+            {isDemo && demo?.organization && <span className="eyebrow">{demo.organization} · Demo</span>}
+            <h2>Case inbox</h2>
+          </div>
           <button className="glyph" aria-label="Refresh cases" onClick={refresh}>
             <Icon name="refresh" />
           </button>
@@ -134,7 +139,7 @@ function CaseInbox({ caseId, canWrite, isDemo }) {
         {sample && (
           <p className="sample-date">
             <Icon name="calendar" size={16} />
-            {new Date(sample).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} · Sample
+            {new Date(sample).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })} · Sample
             data
           </p>
         )}
@@ -156,6 +161,7 @@ function CaseInbox({ caseId, canWrite, isDemo }) {
         )}
         {selected ? (
           <CaseDetail
+            isDemo={isDemo}
             key={selected}
             id={selected}
             canWrite={canWrite}
@@ -173,7 +179,7 @@ function CaseInbox({ caseId, canWrite, isDemo }) {
   );
 }
 
-function Alerts({ canWrite, findingId: id }) {
+function Alerts({ canWrite, findingId: id, isDemo }) {
   const { data: findings, loading, error, refresh } = usePolling(fetchFindings, []);
   const [filters, setFilters] = useState(defaults);
   const rows = matching(findings, filters);
@@ -240,7 +246,7 @@ function Alerts({ canWrite, findingId: id }) {
                     <td className="mono">{row.ip_address}</td>
                     <td className={'priority ' + row.severity}>{row.severity}</td>
                     <td>{row.observed_count} attempts</td>
-                    <td>{new Date(row.detected_at).toLocaleString()}</td>
+                    <td>{eventTime(row.detected_at, isDemo)}</td>
                     <td>
                       <button
                         className="inspect-btn"
@@ -269,6 +275,6 @@ export default function InvestigationsPage(props) {
   return props.inbox ? (
     <CaseInbox {...props} canWrite={canWrite} />
   ) : (
-    <Alerts findingId={props.findingId} canWrite={canWrite} />
+    <Alerts findingId={props.findingId} canWrite={canWrite} isDemo={props.isDemo} />
   );
 }

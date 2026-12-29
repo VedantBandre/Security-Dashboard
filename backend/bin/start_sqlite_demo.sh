@@ -18,5 +18,5 @@ fi
 
 python manage.py migrate --noinput
 python manage.py createcachetable
-python manage.py provision_portfolio --restore-saved-demo
+python manage.py provision_portfolio
 exec gunicorn --config gunicorn.conf.py config.wsgi:application
