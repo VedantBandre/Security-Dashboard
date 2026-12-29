@@ -85,7 +85,11 @@ export default function LoginPage() {
       <main className="login-access">
         <div className="login-card">
           <h2>Welcome back</h2>
-          <p>{demo?.available ? 'Sign in or explore a sample investigation.' : 'Sign in to your workspace.'}</p>
+          <p>{demo?.available
+            ? demo.organization
+              ? 'Sign in or explore the ' + demo.organization + ' security team’s inbox.'
+              : 'Sign in or explore a sample investigation.'
+            : 'Sign in to your workspace.'}</p>
           {(error || sessionError) && (
             <div className="error-banner" role="alert">
               {error || sessionError}
@@ -97,7 +101,7 @@ export default function LoginPage() {
                 {busy === 'demo' ? 'Opening workspace…' : 'Explore demo'}
                 <Icon name="arrow" size={22} />
               </button>
-              <span className="login-help">Read-only · Synthetic data · No account required</span>
+              <span className="login-help">{demo.interactive ? 'Private practice copy · Reload to reset · Synthetic data only' : 'Read-only · Synthetic data · No account required'}</span>
               <div className="login-divider">Account sign-in</div>
             </div>
           )}
@@ -138,7 +142,7 @@ export default function LoginPage() {
             </fieldset>
           </form>
           {sessionError && (
-            <button className="text-btn" onClick={refreshSession}>
+            <button className="text-btn" onClick={() => refreshSession(true)}>
               Retry connection
             </button>
           )}

@@ -15,6 +15,7 @@ class LoginEvent(models.Model):
     
     success = models.BooleanField(default=False)
     username = models.CharField(max_length=150, blank=True, null=True)
+    service = models.CharField(max_length=80, blank=True)
     is_suspicious = models.BooleanField(default=False)
 
     class Meta:
@@ -123,6 +124,7 @@ class AccessAuditEntry(models.Model):
 class DemoDataset(models.Model):
     """Record successful one-time provisioning of synthetic portfolio data."""
     key = models.CharField(max_length=40, unique=True)
+    organization = models.CharField(max_length=80, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 

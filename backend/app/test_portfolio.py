@@ -11,30 +11,40 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from .accounts import set_role
-from .models import DemoDataset, DetectionFinding, Investigation, LoginEvent
+from .investigations import snapshot
+from .models import (
+    DemoDataset,
+    DetectionFinding,
+    Investigation,
+    InvestigationEvidence,
+    LoginEvent,
+)
 from .permissions import role_for
 
 
 class PortfolioProvisionTests(TestCase):
-    def provision(self, **changes):
+    def provision(self, *, restore=False, **changes):
         env = {'PORTFOLIO_ADMIN_PASSWORD': secrets.token_urlsafe(32), 'PORTFOLIO_VIEWER_PASSWORD': secrets.token_urlsafe(32)} | changes
         with patch.dict(os.environ, env):
-            call_command('provision_portfolio', stdout=StringIO())
+            call_command('provision_portfolio', restore_saved_demo=restore, stdout=StringIO())
         return env
 
     def test_demo_has_complete_workflow_and_read_only_visitor(self):
         env = self.provision()
-        self.assertEqual(LoginEvent.objects.count(), 71)
-        self.assertEqual(DetectionFinding.objects.count(), 3)
+        self.assertEqual(LoginEvent.objects.count(), 659)
+        self.assertEqual(DetectionFinding.objects.count(), 7)
         self.assertEqual(set(Investigation.objects.values_list('status', flat=True)), {'new', 'investigating', 'resolved'})
         User = get_user_model()
         viewer = User.objects.get(username='portfolio-viewer')
         self.assertEqual(role_for(viewer), 'viewer')
         self.assertTrue(viewer.check_password(env['PORTFOLIO_VIEWER_PASSWORD']))
-        self.assertFalse(User.objects.get(username='demo-analyst').has_usable_password())
+        analysts = User.objects.filter(groups__name='Analysts')
+        self.assertEqual(analysts.count(), 4)
+        self.assertFalse(any(analyst.has_usable_password() for analyst in analysts))
         self.assertFalse(User.objects.get(username='portfolio-admin').check_password(env['PORTFOLIO_VIEWER_PASSWORD']))
-        self.assertFalse(Investigation.objects.filter(owner_user__isnull=True).exists())
-        case = Investigation.objects.get(status='resolved')
+        self.assertFalse(Investigation.objects.exclude(status='new').filter(owner_user__isnull=True).exists())
+        self.assertIsNone(Investigation.objects.get(status='new').owner_user)
+        case = Investigation.objects.get(status='resolved', disposition='true_positive')
         self.assertTrue(case.notes.exists())
         self.assertTrue(case.history.filter(action='resolved').exists())
         client = APIClient()
@@ -43,10 +53,85 @@ class PortfolioProvisionTests(TestCase):
         self.assertEqual(client.post('/investigations', {'finding_id': case.finding_id}, format='json').status_code, 403)
         self.assertEqual(client.get('/users').status_code, 403)
 
+    def test_ecorp_findings_match_the_replayed_events_and_case_history(self):
+        self.provision()
+        events = LoginEvent.objects.in_bulk()
+        self.assertEqual(len({event.username for event in events.values()}), 22)
+        self.assertEqual(len({event.service for event in events.values()}), 9)
+        self.assertEqual(len({event.timestamp.date() for event in events.values()}), 5)
+        for case in Investigation.objects.select_related('finding'):
+            finding = case.finding
+            self.assertEqual(finding.observed_count, finding.threshold + 1)
+            self.assertEqual(len(finding.evidence), finding.observed_count)
+            for item in finding.evidence:
+                event = events[item['id']]
+                self.assertEqual(item['service'], event.service)
+                self.assertEqual(item['username'], event.username)
+                self.assertEqual(item['success'], event.success)
+                self.assertEqual(item['timestamp'], event.timestamp.isoformat())
+                self.assertEqual(event.ip_address, finding.ip_address)
+                self.assertTrue(event.is_suspicious)
+                self.assertTrue(finding.window_start <= event.timestamp <= finding.window_end)
+            self.assertLessEqual(finding.detected_at, case.created_at)
+            changes = list(case.history.exclude(action='note_added'))
+            self.assertEqual(changes[0].action, 'created')
+            for previous, change in zip(changes, changes[1:]):
+                self.assertEqual(previous.after, change.before)
+            self.assertEqual(changes[-1].after, snapshot(case))
+            self.assertEqual(changes[-1].created_at, case.updated_at)
+            for note in case.notes.all():
+                entry = case.history.get(action='note_added', created_at=note.created_at)
+                self.assertEqual(entry.after['note_id'], note.pk)
+                self.assertEqual(entry.actor_user_id, note.author_user_id)
+                self.assertGreaterEqual(note.created_at, case.created_at)
+                if case.resolved_at:
+                    self.assertLess(note.created_at, case.resolved_at)
+
+    @override_settings(PORTFOLIO_MODE=True)
+    def test_finance_follow_up_and_inventory_evidence_access(self):
+        self.provision()
+        client = APIClient()
+        self.assertEqual(client.get('/auth/session').json()['demo']['organization'], 'E Corp')
+        client.force_authenticate(get_user_model().objects.get(username='portfolio-viewer'))
+        case = Investigation.objects.get(title__contains='Entra ID')
+        detail = client.get(f'/investigations/{case.pk}').json()
+        captured = detail['finding']['evidence']
+        self.assertEqual(len({row['username'] for row in captured}), 6)
+        self.assertTrue(all(not row['success'] for row in captured))
+        follow_up = LoginEvent.objects.get(ip_address=case.finding.ip_address, success=True)
+        self.assertGreater(follow_up.timestamp, case.finding.detected_at)
+        self.assertEqual(follow_up.username, 'elena.rossi')
+        self.assertTrue(follow_up.is_suspicious)
+        self.assertEqual(follow_up.service, 'Microsoft Entra ID')
+        inventory = Investigation.objects.get(title__startswith='Inventory')
+        path = f'/investigations/{inventory.pk}/evidence'
+        self.assertEqual(client.get(path).status_code, 403)
+        client.force_authenticate(inventory.owner_user)
+        sources = [entry['source'] for entry in client.get(path).json()]
+        self.assertEqual({row['type'] for row in sources}, {'scanner_finding', 'firewall_comparison'})
+        for link in inventory.linked_evidence.all():
+            self.assertGreater(link.attached_at, inventory.created_at)
+            if link.scanner_report_id:
+                self.assertEqual(link.scanner_report.target, 'https://inventory.ecorp.example')
+                self.assertGreater(link.attached_at, link.scanner_report.imported_at)
+            else:
+                self.assertLess(link.policy_before.exported_at, link.policy_after.exported_at)
+                self.assertGreater(link.attached_at, link.policy_after.imported_at)
+
+    def test_original_archive_is_still_restorable(self):
+        self.provision(restore=True)
+        self.assertEqual(DemoDataset.objects.get().organization, '')
+        self.assertEqual(LoginEvent.objects.count(), 71)
+        self.assertEqual(Investigation.objects.count(), 3)
+        self.assertEqual(InvestigationEvidence.objects.count(), 2)
+        self.assertFalse(LoginEvent.objects.exclude(service='').exists())
+        self.provision()
+        self.assertEqual(LoginEvent.objects.count(), 71)
+
     def test_restart_keeps_counts_notes_and_passwords(self):
         env = self.provision()
-        case = Investigation.objects.get(status='investigating')
-        case.notes.create(author='demo-analyst', author_user=case.owner_user, text='Retain this analyst note.')
+        case = Investigation.objects.filter(status='investigating').first()
+        case.notes.create(author=case.owner, author_user=case.owner_user, text='Retain this analyst note.')
         counts = (LoginEvent.objects.count(), DetectionFinding.objects.count(), Investigation.objects.count())
         self.provision()
         self.assertEqual(counts, (LoginEvent.objects.count(), DetectionFinding.objects.count(), Investigation.objects.count()))

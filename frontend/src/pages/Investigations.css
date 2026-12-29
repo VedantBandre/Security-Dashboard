@@ -23,6 +23,7 @@
 .inbox-heading h2 { font-size: 23px; letter-spacing: -.035em; }
 .case-list .filter-bar { padding: 0; gap: 8px; }
 .case-list .search-field { flex-basis: 100%; }
+.case-list .new-case { width: 100%; justify-content: center; margin-bottom: 12px; text-decoration: none; }
 .case-list select { flex: 1 1 105px; font-size: 13px; padding: 8px 4px; border-color: var(--border); }
 .case-list h3 { margin: 24px 0 10px; padding-bottom: 9px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .1em; border-bottom: 1px solid var(--border); }
 .case-list h3 span { margin-left: 6px; }
@@ -65,6 +66,9 @@
 .case-detail .case-section { max-width: 850px; }
 .case-timeline p, .case-timeline strong { font-size: 14px; }
 .compare { margin: 18px 0 0 auto; display: flex; font-size: 14px; }
+@media (min-width: 901px) {
+  .case-actions .mobile-new-case { display: none; }
+}
 .back-inbox { display: none; }
 @media (max-width: 1050px) {
   .case-facts { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }

@@ -1,6 +1,11 @@
+import { eventTime } from '../utils/events';
+
 export default function ActivitySummary({ events, now, sample }) {
-  // The archived demo covers just over two hours. Keep its axis readable as it ages.
+  // Anchor the four-hour detail view to the newest event in the saved sample.
   const interval = sample ? 10 * 60000 : 3600000;
+  const clock = (value) => sample
+    ? new Date(value).toISOString().slice(11, 16)
+    : new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const end = (Math.floor(now / interval) + 1) * interval;
   const start = end - 24 * interval;
   const buckets = Array.from({ length: 24 }, (_, index) => ({ time: start + index * interval, success: 0, failed: 0 }));
@@ -24,7 +29,7 @@ export default function ActivitySummary({ events, now, sample }) {
         <div className="panel-header">
           <div>
             <h2>Authentication activity</h2>
-            <p>{sample ? '10-minute intervals · saved sample' : 'Hourly login volume · recent activity'}</p>
+            <p>{sample ? 'Last 4 sample hours · 10-minute intervals (UTC)' : 'Hourly login volume · recent activity'}</p>
           </div>
           <span className="subtle-count">{recentCount} events</span>
         </div>
@@ -47,7 +52,7 @@ export default function ActivitySummary({ events, now, sample }) {
             <div
               className="chart-column"
               key={bucket.time}
-              title={`${new Date(bucket.time).toLocaleString()}: ${bucket.success} successful, ${bucket.failed} failed`}
+              title={`${eventTime(bucket.time, sample)}: ${bucket.success} successful, ${bucket.failed} failed`}
             >
               <div className="chart-stack">
                 <div className="bar-success" style={{ height: `${(bucket.success / highest) * 100}%` }} />
@@ -57,9 +62,9 @@ export default function ActivitySummary({ events, now, sample }) {
           ))}
         </div>
         <div className="chart-axis">
-          <span>{new Date(start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-          <span>{new Date(start + 12 * interval).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-          <span>{sample ? new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Now'}</span>
+          <span>{clock(start)}</span>
+          <span>{clock(start + 12 * interval)}</span>
+          <span>{sample ? clock(now) : 'Now'}</span>
         </div>
       </section>
       <section className="panel sources-panel" aria-label="Most active source IPs">

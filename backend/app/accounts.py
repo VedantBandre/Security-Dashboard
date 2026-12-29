@@ -21,6 +21,7 @@ from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.validators import UniqueValidator
 from rest_framework.views import APIView
 
+from . import demo_workspace
 from .models import AccessAuditEntry, DemoDataset
 from .permissions import AdminPermission, role_for
 
@@ -60,32 +61,48 @@ def portfolio_access():
     viewer = User.objects.filter(username='portfolio-viewer', is_active=True).first() if dataset else None
     if role_for(viewer) != 'viewer':
         viewer = None
-    return viewer, {'available': viewer is not None, 'initialized_at': dataset.created_at.isoformat() if dataset else None}
+    return viewer, {
+        'available': viewer is not None,
+        'initialized_at': dataset.created_at.isoformat() if dataset else None,
+        'organization': dataset.organization if dataset else '',
+        'interactive': demo_workspace.enabled(),
+    }
 
 
 def session_data(request):
     _, demo = portfolio_access()
     user = request.user
-    return {'user': user_data(user) if user.is_authenticated and user.is_active else None, 'csrf_token': get_token(request), 'demo': demo}
+    identity = user_data(user) if user.is_authenticated and user.is_active else None
+    key = request.session.get('demo_workspace')
+    if key and demo and request.session.get('portfolio_guest'):
+        with demo_workspace.activate(key):
+            identity = user_data(demo_workspace.operator())
+        demo['workspace'] = key
+    return {'user': identity, 'csrf_token': get_token(request), 'demo': demo}
 
 
 @never_cache
 @require_POST
 @csrf_protect
 def demo_login_view(request):
-    viewer, _ = portfolio_access()
+    viewer, demo = portfolio_access()
     if viewer is None:
         return JsonResponse({'detail': 'Demo access is unavailable.'}, status=404)
+    previous = request.session.get('demo_workspace')
+    reset = bool(previous and request.session.get('portfolio_guest') and request.headers.get(demo_workspace.HEADER) == previous)
     # Never replace a signed-in analyst/admin session with the public guest account.
-    if request.user.is_authenticated:
+    if request.user.is_authenticated and not reset:
         return JsonResponse({'detail': 'Sign out before exploring the public demo.'}, status=409)
     throttle = LoginThrottle()
     if not throttle.allow_request(request, None):
         response = JsonResponse({'detail': 'Too many sign-in attempts. Try again shortly.'}, status=429)
         response['Retry-After'] = str(ceil(throttle.wait()))
         return response
-    login(request, viewer, backend='django.contrib.auth.backends.ModelBackend')
-    request.session['portfolio_guest'] = True
+    if demo['interactive']:
+        request.session['demo_workspace'] = demo_workspace.start(previous)
+    if not reset:
+        login(request, viewer, backend='django.contrib.auth.backends.ModelBackend')
+        request.session['portfolio_guest'] = True
     return JsonResponse(session_data(request))
 
 
@@ -99,6 +116,8 @@ def session_view(request):
 @require_POST
 @csrf_protect
 def login_view(request):
+    if request.session.get('demo_workspace'):
+        return JsonResponse({'detail': 'End the interactive demo before signing in.'}, status=409)
     throttle = LoginThrottle()
     if not throttle.allow_request(request, None):
         response = JsonResponse({'detail': 'Too many sign-in attempts. Try again shortly.'}, status=429)
@@ -126,6 +145,7 @@ def login_view(request):
 @require_POST
 @csrf_protect
 def logout_view(request):
+    demo_workspace.discard(request.session.get('demo_workspace'))
     logout(request)
     return JsonResponse(session_data(request))
 
@@ -159,6 +179,14 @@ class CreateUserInput(StrictInput):
         return data
 
 
+class DemoUserInput(CreateUserInput):
+    # Simulate role management without collecting credentials or creating a login.
+    password = None
+
+    def validate(self, data):
+        return data
+
+
 class ChangeUserInput(StrictInput):
     role = serializers.ChoiceField(choices=['viewer', 'analyst', 'admin'], required=False)
     is_active = serializers.BooleanField(required=False)
@@ -183,10 +211,11 @@ class UsersView(APIView):
 
     @transaction.atomic
     def post(self, request):
-        serializer = CreateUserInput(data=request.data)
+        form = DemoUserInput if getattr(request, 'demo_workspace', False) else CreateUserInput
+        serializer = form(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        user = User.objects.create_user(username=data['username'], password=data['password'])
+        user = User.objects.create_user(username=data['username'], password=data.get('password'))
         set_role(user, data['role'])
         AccessAuditEntry.objects.create(actor=request.user, target=user, action='created', after=access_snapshot(user))
         return Response(user_data(user), status=201)
@@ -205,6 +234,8 @@ class UserView(APIView):
         if role_for(request.user) != 'admin':
             return Response({'detail': 'Administrator access is required.'}, status=403)
         user = get_object_or_404(User, pk=pk)
+        if getattr(request, 'demo_workspace', False) and user.pk == request.user.pk:
+            raise serializers.ValidationError({'detail': 'The current demo operator cannot be changed.'})
         before = access_snapshot(user)
         data = serializer.validated_data
         next_role = data.get('role', before['role'])

@@ -4,7 +4,7 @@ import { useSession } from '../auth/SessionContext';
 
 export default function usePolling(fetchData, initialData) {
     const { user, demo } = useSession();
-    const savedSample = user?.role === 'viewer' && Boolean(demo?.initialized_at);
+    const savedSample = Boolean(demo?.workspace || (user?.role === 'viewer' && demo?.initialized_at));
     const [state, setState] = useState({
         data: initialData,
         loading: true,

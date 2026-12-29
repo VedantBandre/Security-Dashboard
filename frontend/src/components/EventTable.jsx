@@ -1,6 +1,7 @@
 import Icon from './Icon';
+import { eventTime } from '../utils/events';
 
-export default function EventTable({ events, loading, onInspect }) {
+export default function EventTable({ sample, events, loading, onInspect }) {
   if (loading) return <div className="loading" role="status">Loading events…</div>;
   if (!events.length) return <div className="empty">No events match these filters.</div>;
   return (
@@ -10,8 +11,11 @@ export default function EventTable({ events, loading, onInspect }) {
         <tbody>{events.map(event => (
           <tr key={event.id} className={event.is_suspicious ? 'row-suspicious' : ''}>
             <td className="id-col">#{event.id}</td><td className="ip-col">{event.ip_address}</td>
-            <td>{event.username || <span className="muted">Not provided</span>}</td>
-            <td className="time-col"><time dateTime={event.timestamp}>{event.timestamp ? new Date(event.timestamp).toLocaleString() : 'Unavailable'}</time></td>
+            <td>
+              {event.username || <span className="muted">Not provided</span>}
+              {event.service && <small className="record-id">{event.service}</small>}
+            </td>
+            <td className="time-col"><time dateTime={event.timestamp}>{event.timestamp ? eventTime(event.timestamp, sample) : 'Unavailable'}</time></td>
             <td><span className={`badge ${event.success ? 'badge-ok' : 'badge-fail'}`}><span className="badge-dot" />{event.success ? 'Success' : 'Failed'}</span></td>
             <td><span className={`badge ${event.is_suspicious ? 'badge-alert' : 'badge-clean'}`}>{event.is_suspicious ? 'Flagged' : 'Not flagged'}</span></td>
             <td><button className="inspect-btn" aria-label={`Inspect event ${event.id}`} onClick={() => onInspect(event)}>Details<Icon name="arrow" size={14} /></button></td>

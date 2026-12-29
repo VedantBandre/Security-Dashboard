@@ -80,6 +80,18 @@ class LoginAttemptAPITest(TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(LoginEvent.objects.count(), 1)
 
+    def test_service_is_optional_bounded_and_preserved_in_evidence(self):
+        payload = {'ip': '192.0.2.15', 'username': 'ana', 'success': False}
+        self.assertEqual(self.client.post('/login-attempt', payload, format='json').data['service'], '')
+        payload['service'] = 'x' * 81
+        self.assertEqual(self.client.post('/login-attempt', payload, format='json').status_code, 400)
+        payload['service'] = 'Samba'
+        for _ in range(5):
+            self.assertEqual(self.client.post('/login-attempt', payload, format='json').data['service'], 'Samba')
+        finding = self.client.get('/findings').data[0]
+        evidence = self.client.get(f"/findings/{finding['id']}").data['evidence']
+        self.assertEqual([row['service'] for row in evidence], [''] + ['Samba'] * 5)
+
     def test_post_invalid_ip_returns_400(self):
         payload = {'ip': 'not-an-ip', 'success': False}
         response = self.client.post('/login-attempt', payload, format='json')

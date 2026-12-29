@@ -60,7 +60,7 @@ export default function EventWorkspace({ events, loading, suspiciousOnly = false
           <span className="sr-only">Search events</span>
           <input
             type="search"
-            placeholder="Search IP, user, or event ID"
+            placeholder="Search IP, user, service or ID"
             value={query}
             onChange={(e) => change(setQuery, e.target.value)}
           />
@@ -117,7 +117,7 @@ export default function EventWorkspace({ events, loading, suspiciousOnly = false
           <span>Flagged events will appear here when a detection rule triggers.</span>
         </div>
       ) : (
-        <EventTable events={filtered.slice(start, start + PAGE_SIZE)} loading={loading} onInspect={setSelected} />
+        <EventTable sample={Boolean(end)} events={filtered.slice(start, start + PAGE_SIZE)} loading={loading} onInspect={setSelected} />
       )}
       <div className="table-footer">
         <span>
@@ -139,6 +139,7 @@ export default function EventWorkspace({ events, loading, suspiciousOnly = false
       </div>
       {selected && (
         <EventDetails
+          sample={Boolean(end)}
           event={selected}
           onClose={() => setSelected(null)}
           onFilter={(ip) => {

@@ -46,10 +46,10 @@ The command runs `release_portfolio` before launching Gunicorn:
 - Any pre-existing user or event data causes initial provisioning to fail without
   changing that data. Provisioning errors roll back the complete demo transaction.
 
-The initialized workspace contains **71 synthetic events, three findings, and
-three cases** in New, Investigating, and Resolved states. The demo uses reserved
-documentation IP ranges. Case titles and notes explicitly identify synthetic work.
-The `demo-analyst` attribution account has an unusable password and cannot sign in.
+Fresh workspaces contain the [E Corp demo](ECORP.md) with 659 synthetic sign-ins,
+seven investigations and 13 analyst notes. The four named analysts are used for
+attribution only and have unusable passwords. Source IPs use documentation ranges.
+Already initialized databases keep their existing data and credentials.
 
 | Account | Access | Password |
 | --- | --- | --- |

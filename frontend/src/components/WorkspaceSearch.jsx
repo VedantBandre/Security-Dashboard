@@ -23,7 +23,7 @@ function SearchResults({ onClose }) {
   const matches = (id, fields) =>
     !term || Number(term.replace(/^#/, '')) === id || fields.some((value) => value?.toLowerCase().includes(term));
   const cases = records?.cases.filter((row) => matches(row.id, [row.title, row.finding.ip_address, row.owner])) || [];
-  const events = records?.events.filter((row) => matches(row.id, [row.ip_address, row.username])) || [];
+  const events = records?.events.filter((row) => matches(row.id, [row.ip_address, row.username, row.service])) || [];
   return (
     <>
       <div className="dialog-heading">
@@ -59,7 +59,7 @@ function SearchResults({ onClose }) {
           ))}
           {events.slice(0, 8).map((row) => (
             <a key={row.id} href={'#events?id=' + row.id} onClick={onClose}>
-              Event #{row.id} · {row.ip_address} · {row.username}
+              Event #{row.id} · {row.ip_address} · {row.username}{row.service && ' · ' + row.service}
             </a>
           ))}
           {(cases.length > 5 || events.length > 8) && (

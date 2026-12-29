@@ -128,7 +128,12 @@ Populate synthetic events using one-off `python manage.py seed_demo` commands fo
 an investigating case and a resolved case with clear demo notes. These commands
 append records; running them on each startup would duplicate your dataset.
 
-### Restore the saved portfolio walkthrough
+### Initialize the E Corp demo or restore the original archive
+
+For the [E Corp walkthrough](ECORP.md), use the default `provision_portfolio`
+command after migrations on a fresh database. The optional flag in the example
+below selects the original 71-event archive instead. Both paths preserve an
+already initialized database.
 
 Point Django at a fresh PostgreSQL database and set two new private passwords in
 `PORTFOLIO_ADMIN_PASSWORD` and `PORTFOLIO_VIEWER_PASSWORD`. Then run from the

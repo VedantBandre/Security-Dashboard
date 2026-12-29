@@ -1,12 +1,11 @@
 # README screenshots
 
-These screenshots were captured from the application's production frontend build served
-locally through Vite preview, connected to a Django backend and a separate SQLite
-database prepared only for documentation. Capture viewport: 1440 × 1000 CSS pixels,
-with a device scale factor of 1. The phone capture uses a 390 × 844 viewport.
+These screenshots show the production frontend build served by Django with the
+fictional E Corp dataset on local SQLite databases. The desktop viewport is
+1440 × 1000 CSS pixels and the phone viewport is 390 × 844, both at 1× scale.
 
 All accounts, notes, cases, and login events shown are synthetic. Source addresses
-use the documentation ranges `198.51.100.0/24` and `203.0.113.0/24`. Password fields
+use the documentation ranges `192.0.2.0/24`, `198.51.100.0/24` and `203.0.113.0/24`. Password fields
 are empty in the screenshots; no session cookies or credentials are included.
 The documentation database is not part of the repository.
 
@@ -18,8 +17,8 @@ The documentation database is not part of the repository.
 | `suspicious.png` | Flagged activity |
 | `findings.png` | Detection findings queue |
 | `finding-evidence.png` | Captured rule evidence |
-| `cases.png` | Read-only case inbox and detection evidence |
-| `investigation.png` | Active case with analyst-only linked evidence |
+| `cases.png` | Interactive case inbox and detection evidence |
+| `investigation.png` | Inventory case with linked staff evidence |
 | `resolution.png` | Resolved case with a recorded decision |
 | `accounts.png` | Account administration and access history |
 | `account-view.png` | Account activity and related cases by IP |
@@ -27,8 +26,6 @@ The documentation database is not part of the repository.
 | `portfolio-walkthrough.jpg` | Demo guide |
 | `events-dark.png` | Events overview and explorer, dark mode |
 
-To refresh screenshots, start the application using the root README, provision
-the saved fixture with `provision_portfolio --restore-saved-demo` and enable
-`PORTFOLIO_MODE`. Capture each screen after its data has loaded; keep the
-same viewport, leave password fields empty, and review images before committing.
-Use a separate disposable database if you want to preserve your working dataset.
+To refresh screenshots, use the [hosted SQLite startup command](../RENDER-SQLITE.md)
+in a disposable local environment and choose **Explore demo**. Capture each screen
+after its data has loaded, keep the same viewport and leave password fields empty.

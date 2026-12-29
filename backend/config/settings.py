@@ -16,6 +16,7 @@ if ENVIRONMENT not in {'development', 'production', 'portfolio-demo'}:
     raise ImproperlyConfigured('DJANGO_ENV must be development, production, or portfolio-demo.')
 PRODUCTION = ENVIRONMENT != 'development'
 PORTFOLIO_SQLITE_DEMO = ENVIRONMENT == 'portfolio-demo'
+PORTFOLIO_DEMO_TEMPLATE = os.environ.get('PORTFOLIO_DEMO_TEMPLATE') if PORTFOLIO_SQLITE_DEMO else None
 DEBUG = not PRODUCTION
 DEVELOPMENT_SECRET = 'django-insecure-@34jw7w%vr1xm00f1-su2w!b281ov@d@mu*lvz%e-i1c+xyh=5'  # noqa: S105 -- Public local-development key.
 SECRET_KEY = required('DJANGO_SECRET_KEY') if PRODUCTION else os.environ.get('DJANGO_SECRET_KEY', DEVELOPMENT_SECRET)

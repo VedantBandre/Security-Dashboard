@@ -1,5 +1,7 @@
 const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
 let csrfToken = null;
+let workspace = null;
+export function setWorkspace(value) { workspace = value || null; }
 export function setCsrfToken(token) { csrfToken = token; }
 
 function describeError(value) {
@@ -13,11 +15,13 @@ function describeError(value) {
 async function request(path, options = {}) {
     const method = options.method || 'GET';
     const headers = { ...options.headers };
+    if (workspace) headers['X-Demo-Workspace'] = workspace;
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && csrfToken) headers['X-CSRFToken'] = csrfToken;
     const res = await fetch(`${BASE}${path}`, { ...options, credentials: 'include', headers });
     const contentType = res.headers?.get('content-type') || '';
     const data = contentType.includes('text/html') ? { detail: 'The request was rejected. Reload the page and try again.' } : await res.json();
     if (!res.ok) {
+        if (data.code === 'demo_expired') window.dispatchEvent(new Event('demo-expired'));
         if (data.code === 'not_authenticated') window.dispatchEvent(new Event('session-expired'));
         if (data.code === 'permission_denied') window.dispatchEvent(new Event('session-recheck'));
         const messages = Object.entries(data).filter(([field]) => field !== 'code').map(([field, value]) => `${field === 'detail' ? '' : `${field}: `}${describeError(value)}`).join(' ');
