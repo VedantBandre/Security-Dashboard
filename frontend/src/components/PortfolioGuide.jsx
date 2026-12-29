@@ -1,23 +1,46 @@
-import { useState } from 'react';
+import { useRef } from 'react';
+import Icon from './Icon';
 
-function initialHidden() {
-  try { return localStorage.getItem('security-dashboard-guide-hidden') === 'true'; }
-  catch { return false; }
-}
-
-export default function PortfolioGuide({ demo, role, onNavigate }) {
-  const [hidden, setHidden] = useState(initialHidden);
-  function toggle() {
-    setHidden(!hidden);
-    try { localStorage.setItem('security-dashboard-guide-hidden', String(!hidden)); }
-    catch { /* The guide remains usable without browser storage. */ }
-  }
-  return <section className="panel portfolio-guide" aria-label="Portfolio walkthrough">
-    <div className="guide-heading"><div><span className="eyebrow">Synthetic demonstration{role === 'viewer' ? ' · Read-only access' : ''}</span><h2>{hidden ? 'Portfolio demo' : 'Explore the demo in three steps'}</h2></div><button className="text-btn" onClick={toggle} aria-expanded={!hidden}>{hidden ? 'Show guide' : 'Hide guide'}</button></div>
-    {!hidden && <><p className="guide-description">A saved example of an authentication incident, with evidence and investigation decisions. Sample created {new Date(demo.initialized_at).toLocaleDateString()}; the recent-activity chart may be empty as the sample ages.</p><ol className="guide-steps">
-      <li><h3>Explore activity</h3><p>Filter the Events table, open event details, and compare failed attempts with successful sign-ins.</p><button className="text-btn" onClick={() => onNavigate('dashboard')}>Explore events</button></li>
-      <li><h3>Understand a detection</h3><p>In Investigations, open a finding to see its detection rule and the captured evidence behind it.</p><button className="text-btn" onClick={() => onNavigate('investigations')}>Review findings</button></li>
-      <li><h3>Follow a case</h3><p>Choose the Cases tab in Investigations. Open the resolved sample to read its notes, decision, and audit history.</p></li>
-    </ol></>}
-  </section>;
+export default function PortfolioGuide({ role }) {
+  const ref = useRef(null);
+  return (
+    <>
+      <button className="demo-guide" title="Open demo guide" onClick={() => ref.current.showModal()}>
+        <Icon name="lock" size={16} />
+        {role === 'viewer' ? 'Read-only demo' : 'Demo guide'}
+      </button>
+      <dialog className="workspace-dialog" ref={ref} aria-labelledby="guide-title">
+        <div className="dialog-heading">
+          <h2 id="guide-title">Explore the demo</h2>
+          <button className="glyph" aria-label="Close guide" onClick={() => ref.current.close()}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <p>These are saved synthetic events. {role === 'viewer' && 'You have read-only access.'}</p>
+        <div className="guide-steps">
+          {[
+            ['events', 'Explore events', 'Filter sign-ins by account or source and inspect an event.'],
+            [
+              'investigations',
+              'Review findings',
+              'See which rule triggered an alert and review the captured evidence.',
+            ],
+            ['cases', 'Follow a case', 'Open a resolved case to read the decision, notes and history.'],
+          ].map(([key, title, detail]) => (
+            <button
+              key={key}
+              aria-label={title}
+              onClick={() => {
+                ref.current.close();
+                location.hash = key;
+              }}
+            >
+              <b>{title}</b>
+              <span>{detail}</span>
+            </button>
+          ))}
+        </div>
+      </dialog>
+    </>
+  );
 }

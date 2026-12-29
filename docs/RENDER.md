@@ -69,11 +69,9 @@ write access. Normal private staff sign-in remains available.
 The public entry is CSRF-protected and shares the existing sign-in rate limit.
 The walkthrough labels the synthetic dataset, explains read-only access, and guides
 visitors through event details, detection evidence, and case decisions. Visitors
-can hide or reopen it; only that preference is saved in their browser.
+can open it from **Read-only demo** in the header.
 
-Synthetic timestamps reflect initialization time. This is a retained example
-workspace, not an external live monitoring feed. After 24 hours, the recent-activity
-chart can be empty even though the all-time event explorer and cases remain populated.
+The read-only demo uses the latest saved event as its time reference for the activity chart and time filters. Use **Refresh** to reload the data. Automatic five-second polling remains enabled for regular workspaces.
 
 ## HTTPS, health, and access
 

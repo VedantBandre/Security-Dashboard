@@ -167,7 +167,9 @@ test('built application renders API data, refreshes, polls, and switches tabs', 
     await delay(20);
     for (const callback of app.intervals.values()) callback();
     await waitFor(() => app.calls.length === 6);
-    app.click('Suspicious');
+    app.click('Alerts');
+    await waitFor(() => app.document.querySelector('a[href="#suspicious"]'));
+    app.document.querySelector('a[href="#suspicious"]').click();
     await waitFor(() => app.calls.includes('/suspicious'));
     await waitFor(() => app.document.querySelector('tbody tr'));
     assert.equal(app.intervals.size, 1, 'Tab changes must clean up the previous poller');
@@ -195,9 +197,9 @@ test('search, inspection, exact IP drilldown, and clearing filters work', async 
     await waitFor(() => app.document.querySelectorAll('tbody tr').length === 1);
     app.document.querySelector('[aria-label="Inspect event 1"]').click();
     await waitFor(() => app.document.querySelector('dialog[open]'));
-    assert.match(app.document.querySelector('dialog').textContent, /10.0.0.99/);
+    assert.match(app.document.querySelector('.event-dialog').textContent, /10.0.0.99/);
     app.click('View this IP’s events');
-    await waitFor(() => !app.document.querySelector('dialog'));
+    await waitFor(() => !app.document.querySelector('.event-dialog'));
     assert.equal(app.document.querySelectorAll('tbody tr').length, 1);
     assert.match(app.document.body.textContent, /Source: 10.0.0.99/);
     app.click('Clear filters');
@@ -220,7 +222,9 @@ test('failed requests do not show an all-clear and manual refresh recovers', asy
     const app = mount(t, (url) => failing ? { ok: false, json: async () => ({ detail: `Failed to fetch ${url}` }) } : success(url));
     await waitFor(() => app.document.querySelector('.error-banner'));
     assert.equal(app.document.querySelector('.empty'), null);
-    app.click('Suspicious');
+    app.click('Alerts');
+    await waitFor(() => app.document.querySelector('a[href="#suspicious"]'));
+    app.document.querySelector('a[href="#suspicious"]').click();
     await waitFor(() => app.document.querySelector('.error-banner')?.textContent.includes('suspicious'));
     assert.equal(app.document.querySelector('.all-clear'), null);
     failing = false;
@@ -234,7 +238,9 @@ test('an empty successful response shows one styled all-clear message', async (t
         ok: true, json: async () => url.endsWith('/stats') ? {} : [],
     }));
     await waitFor(() => app.document.querySelector('.empty'));
-    app.click('Suspicious');
+    app.click('Alerts');
+    await waitFor(() => app.document.querySelector('a[href="#suspicious"]'));
+    app.document.querySelector('a[href="#suspicious"]').click();
     await waitFor(() => app.document.querySelector('.all-clear'));
     assert.equal(app.document.querySelectorAll('.empty').length, 1);
 });
@@ -283,7 +289,7 @@ test('finding review creates a case and persists notes, assignment, resolution, 
     }
     const app = mount(t, respond);
     await waitFor(() => app.document.querySelector('.nav-links'));
-    app.click('Investigations');
+    app.click('Alerts');
     await waitFor(() => app.document.querySelector('.queue-tabs'));
     await waitFor(() => [...app.document.querySelectorAll('button')].some(button => button.textContent === 'Review finding'));
     app.click('Review finding');
@@ -291,13 +297,18 @@ test('finding review creates a case and persists notes, assignment, resolution, 
     app.click('Open investigation');
     await waitFor(() => [...app.document.querySelectorAll('button')].some(button => button.textContent === 'Start investigation'));
     app.click('Start investigation');
+    app.click('Manage');
     await waitFor(() => record.status === 'investigating' && app.document.querySelector('[name="disposition"]'));
     app.document.querySelector('[name="owner_user"]').value = '2';
     app.click('Save assignment & severity');
     await waitFor(() => app.document.body.textContent.includes('owner: analyst-b') && !app.document.querySelector('[name="owner_user"]').closest('fieldset').disabled);
+    app.document.querySelector('.case-detail .queue-tabs button:nth-child(2)').click();
+    await waitFor(() => !app.document.querySelector('[name="text"]').closest('[hidden]'));
     app.document.querySelector('[name="text"]').value = 'Reviewed the captured evidence.';
     app.click('Add note');
     await waitFor(() => app.document.body.textContent.includes('Reviewed the captured evidence.'));
+    app.click('Manage');
+    await waitFor(() => !app.document.querySelector('[name="disposition"]').closest('[hidden]'));
     app.document.querySelector('[name="disposition"]').value = 'true_positive';
     app.document.querySelector('[name="closure_reason"]').value = 'Repeated failures confirmed.';
     app.click('Resolve investigation');
@@ -479,11 +490,11 @@ test('untrusted event fields render as text without injecting markup', async t =
     assert.equal(app.document.querySelector('tbody img'), null);
     app.document.querySelector('[aria-label="Inspect event 1"]').click();
     await waitFor(() => app.document.querySelector('dialog[open]'));
-    assert.equal(app.document.querySelector('dialog img'), null);
+    assert.equal(app.document.querySelector('.event-dialog img'), null);
     assert.equal(app.window.injected, undefined);
 });
 
-test('portfolio visitor enters without credentials and can hide or reopen the guide', async (t) => {
+test('portfolio visitor enters the read-only case inbox and can open the guide and sample chart', async (t) => {
     const demo = { available: true, initialized_at: '2026-10-09T10:00:00Z' };
     let loggedIn = false;
     const app = mount(t, (url, options) => {
@@ -499,16 +510,18 @@ test('portfolio visitor enters without credentials and can hide or reopen the gu
     }, undefined, '', false);
     await waitFor(() => app.document.querySelector('.demo-entry'));
     app.click('Explore demo');
-    await waitFor(() => app.document.querySelector('tbody tr'));
-    assert.match(app.document.body.textContent, /Read-only access/);
-    assert.match(app.document.body.textContent, /recent-activity chart may be empty/);
+    await waitFor(() => app.document.querySelector('.case-list'));
+    assert.equal(app.intervals.size, 0, 'Saved demos do not poll continuously');
+    assert.match(app.document.body.textContent, /Read-only demo/);
     assert.ok(![...app.document.querySelectorAll('button')].some(button => button.textContent === 'Accounts'));
-    app.click('Hide guide');
-    await waitFor(() => !app.document.querySelector('.guide-steps'));
-    assert.equal(app.window.localStorage.getItem('security-dashboard-guide-hidden'), 'true');
-    app.click('Show guide');
-    await waitFor(() => app.document.querySelector('.guide-steps'));
-    app.click('Review findings');
+    app.click('Read-only demo');
+    assert.ok(app.document.querySelector('dialog[open] .guide-steps'));
+    app.document.querySelector('dialog[open] .guide-steps button:first-child').click();
+    await waitFor(() => app.document.querySelector('.activity-chart'));
+    assert.match(app.document.querySelector('.activity-chart').getAttribute('aria-label'), /1 login events/);
+    assert.equal(app.document.querySelector('dialog[open]'), null);
+    app.click('Read-only demo');
+    app.document.querySelector('dialog[open] .guide-steps button:nth-child(2)').click();
     await waitFor(() => app.calls.includes('/findings'));
     assert.equal(app.window.location.hash, '#investigations');
 });
@@ -521,4 +534,62 @@ test('demo sign-in failure remains recoverable on the entry screen', async (t) =
     assert.match(app.document.querySelector('[role="alert"]').textContent, /Too many sign-in attempts/);
     assert.equal([...app.document.querySelectorAll('button')].find(button => button.textContent === 'Explore demo').disabled, false);
     assert.ok(!app.calls.includes('/events'));
+});
+
+test('guest cases show rule evidence, source-linked cases and exact account activity without analyst requests', async t => {
+    const reply = data => ({ok:true, json:async () => data});
+    const cases = ['investigating','resolved','new'].map((status,i) => ({
+        id: i+1, status, title: 'Review ' + (i+1), severity: i === 1 ? 'medium' : 'high',
+        finding: {id:i+1, ip_address:event.ip_address, title:'Failures', evidence:[event], observed_count:1,
+            threshold:0, rule_id:'brute_force', rule_version:1, window_seconds:300,
+            window_start:event.timestamp, window_end:event.timestamp, detected_at:event.timestamp},
+        notes:[{id:1, author:'analyst', text:'Saved sample',created_at:event.timestamp}], history:[],
+        ...(status === 'resolved' && {disposition:'benign', closure_reason:'Scheduled sign-ins',resolved_at:event.timestamp})
+    }));
+    const app = mount(t, url => {
+        if (url === '/auth/session') return reply({user:{id:5,role:'viewer'},demo:{initialized_at:event.timestamp}});
+        if (url === '/investigations') return reply(cases);
+        if (url.startsWith('/investigations/')) return reply(cases[Number(url.split('/').at(-1))-1]);
+        if (url === '/events') return reply([event,{...event,id:2,username:'alice-other'}]);
+        if (url === '/stats') return success(url);
+        throw Error('Unexpected request ' + url);
+    }, null, '', false);
+    await waitFor(() => app.document.querySelector('.trigger-row'));
+    assert.equal(app.document.querySelector('.case-heading h1').textContent,'Review 1');
+    assert.equal(app.document.querySelector('.case-reader form'), null);
+    assert.equal(app.document.querySelectorAll('.case-row').length,3);
+    const select = app.document.querySelector('[aria-label="Case status filter"]');
+    select.value = 'resolved';
+    select.dispatchEvent(new app.window.Event('change',{bubbles:true}));
+    await waitFor(() => app.document.querySelector('.resolution-text'));
+    assert.equal(app.document.querySelectorAll('.case-row').length,1);
+    app.document.querySelector('.case-row').click();
+    await waitFor(() => app.window.location.hash === '#investigations/2');
+    app.document.querySelector('.case-actions a').click();
+    await waitFor(() => app.document.querySelector('.linked-cases div'));
+    assert.equal(app.document.querySelectorAll('.event-panel tbody tr').length,1);
+    assert.match(app.document.querySelector('.linked-cases').textContent,/Scheduled sign-ins/);
+    assert.ok(!app.calls.some(url => /evidence|scanner|firewall|assignable/.test(url)));
+});
+
+test('workspace search only fetches on demand and links to a single exact event', async t => {
+    const app = mount(t, url => ({ok:true, json:async () => url === '/investigations' ? [] :
+        url === '/stats' ? {} : [event,{...event,id:11,username:'bob'}]}));
+    await waitFor(() => app.document.querySelector('tbody tr'));
+    assert.ok(!app.calls.includes('/investigations'));
+    app.document.querySelector('[aria-label="Search workspace"]').click();
+    await waitFor(() => app.document.querySelector('dialog[open] a'));
+    const input = app.document.querySelector('dialog[open] input');
+    Object.getOwnPropertyDescriptor(app.window.HTMLInputElement.prototype, 'value').set.call(input, '#1');
+    input.dispatchEvent(new app.window.Event('input', { bubbles: true }));
+    await waitFor(() => app.document.querySelectorAll('dialog[open] a').length === 1);
+    app.document.querySelector('dialog[open] a').click();
+    await waitFor(() => app.document.querySelectorAll('tbody tr').length === 1);
+    assert.match(app.document.querySelector('tbody').textContent, /alice/);
+    assert.equal(app.window.location.hash,'#events?id=1');
+    app.document.querySelector('[aria-label="Inspect event 1"]').click();
+    await waitFor(() => app.document.querySelector('.event-dialog[open]'));
+    app.click('View this IP’s events');
+    await waitFor(() => app.document.querySelectorAll('tbody tr').length === 2);
+    assert.equal(app.window.location.hash,'#events?source=10.0.0.99');
 });
