@@ -606,3 +606,70 @@ test('workspace search only fetches on demand and links to a single exact event'
     await waitFor(() => app.document.querySelectorAll('tbody tr').length === 2);
     assert.equal(app.window.location.hash,'#events?source=10.0.0.99');
 });
+
+test('interactive guests can name a new case and access the tools without sharing a real login', async t => {
+    const reply = data => ({ok:true, json:async () => data});
+    const user = {id: 1, username:'alex.morgan', role:'admin', display_name:'Alex Morgan'};
+    const demo = {available:true, initialized_at:event.timestamp, organization:'E Corp', interactive:true};
+    const finding = {id:9, title:'Repeated failed logins', ip_address:event.ip_address, severity:'high',
+        evidence:[event], observed_count:1, threshold:0, rule_id:'brute_force', rule_version:1,
+        window_seconds:300, window_start:event.timestamp, window_end:event.timestamp, detected_at:event.timestamp};
+    let created;
+    const app = mount(t, (url, options) => {
+        if (url === '/auth/session') return reply({user:null, demo, csrf_token:'start'});
+        if (url === '/auth/demo-login') return reply({user, demo:{...demo, workspace:'private'}, csrf_token:'guest'});
+        assert.equal(options.headers['X-Demo-Workspace'], 'private');
+        if (url === '/investigations' && options.method === 'POST') {
+            assert.equal(options.headers['X-CSRFToken'], 'guest');
+            created = JSON.parse(options.body);
+            return reply({id:10});
+        }
+        if (url === '/users/assignable' || url === '/investigations') return reply([]);
+        if (url === '/findings') return reply([finding,{...finding,id:7,investigation_id:1}]);
+        if (url === '/findings/9') return reply(finding);
+        if (url === '/investigations/10') return reply({id:10, title:created.title, finding, notes:[],history:[],severity:'high',status:'new'});
+        if (url === '/investigations/10/evidence') return reply([]);
+        throw Error('Unexpected request ' + url);
+    }, null, '', false);
+    await waitFor(() => app.document.querySelector('.demo-entry'));
+    app.click('Explore demo');
+    await waitFor(() => app.document.querySelector('.new-case'));
+    assert.equal(app.intervals.size, 0);
+    assert.match(app.document.body.textContent,/Interactive demo/);
+    assert.match(app.document.querySelector('nav').textContent,/Scanner reports/);
+    app.document.querySelector('.new-case').click();
+    await waitFor(() => app.document.querySelector('tbody tr'));
+    assert.equal(app.document.querySelectorAll('tbody tr').length,1);
+    app.click('Review finding');
+    await waitFor(() => app.document.querySelector('[name="case_title"]'));
+    const title = app.document.querySelector('[name="case_title"]');
+    Object.getOwnPropertyDescriptor(app.window.HTMLInputElement.prototype, 'value').set.call(title, 'Review records sync');
+    title.dispatchEvent(new app.window.Event('input', {bubbles:true}));
+    app.click('Open investigation');
+    await waitFor(() => app.document.querySelector('.case-heading h1'));
+    assert.equal(app.document.querySelector('.case-heading h1').textContent, 'Review records sync');
+    assert.deepEqual(created, {finding_id:9,title:'Review records sync'});
+});
+
+test('a document reload replaces a demo once, while focus keeps the same copy', async t => {
+    let workspace = 'previous';
+    let resets = 0;
+    const app = mount(t, (url, options) => {
+        if (url.startsWith('/auth/')) {
+            if (url === '/auth/demo-login') {
+                assert.equal(options.headers['X-Demo-Workspace'], 'previous');
+                assert.equal(options.headers['X-CSRFToken'], 'reset-test');
+                workspace = 'fresh';
+                resets++;
+            }
+            return {ok:true, json:async () => ({user:{id:1,role:'admin'},csrf_token:'reset-test',
+                demo:{workspace,interactive:true,initialized_at:event.timestamp}})};
+        }
+        assert.equal(options.headers['X-Demo-Workspace'], 'fresh');
+        return {ok:true, json:async () => []};
+    }, null, '', false);
+    await waitFor(() => app.document.querySelector('.new-case'));
+    app.window.dispatchEvent(new app.window.Event('focus'));
+    await waitFor(() => app.calls.filter(url => url === '/auth/session').length >= 2);
+    assert.equal(resets,1);
+});

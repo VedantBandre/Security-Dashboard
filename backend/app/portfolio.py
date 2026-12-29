@@ -200,7 +200,7 @@ def record_case(item, dispatcher, owner):
     Investigation.objects.filter(pk=case.pk).update(updated_at=changed)
 
 
-def seed_ecorp():
+def seed_ecorp(*, interactive=False):
     analysts = {}
     for username in ('maya.park', 'nora.chen', 'emil.kovac', 'samira.bell'):
         first, last = username.split('.')
@@ -210,3 +210,12 @@ def seed_ecorp():
     replay_sign_ins()
     for item in SCENARIOS:
         record_case(item, analysts['maya.park'], analysts[item.analyst] if item.analyst else None)
+    if interactive:
+        # Leave these findings unclaimed so visitors can start their own cases.
+        for service, account, ip, minute, success, count in (
+            ('Grafana', 'svc-metrics', '192.0.2.145', 5, True, 11),
+            ('SharePoint Online', 'svc-records-index', '192.0.2.146', 12, False, 6),
+        ):
+            for index in range(count):
+                ingest_login({'service': service, 'username': account, 'ip': ip, 'success': success},
+                             occurred_at=when(11, 15, minute) + timedelta(seconds=index * 4))

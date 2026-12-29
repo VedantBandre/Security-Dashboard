@@ -8,6 +8,7 @@ import {
 } from '../api';
 import usePolling from '../hooks/usePolling';
 import Icon from './Icon';
+import { useSession } from '../auth/SessionContext';
 import { eventTime } from '../utils/events';
 import CaseEvidence from './CaseEvidence';
 import { labels, displayTitle, openCase, number } from '../utils/cases';
@@ -78,6 +79,8 @@ function Evidence({ finding }) {
 export function FindingReview({ id, onBack, onOpen, canWrite }) {
   const fetchData = useCallback(() => fetchFinding(id), [id]);
   const { data: finding, loading, error } = usePolling(fetchData, null);
+  const { demo } = useSession();
+  const [title, setTitle] = useState('');
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState(null);
   async function open() {
@@ -85,7 +88,7 @@ export function FindingReview({ id, onBack, onOpen, canWrite }) {
     setSaving(true);
     setActionError(null);
     try {
-      const caseData = await createInvestigation({ finding_id: id });
+      const caseData = await createInvestigation({ finding_id: id, ...(title.trim() && { title: title.trim() }) });
       onOpen(caseData.id);
     } catch (error) {
       setActionError(error.message);
@@ -114,6 +117,13 @@ export function FindingReview({ id, onBack, onOpen, canWrite }) {
                 <h1>{finding.title}</h1>
                 <p className="mono">{finding.ip_address}</p>
               </div>
+              {demo?.workspace && !finding.investigation_id && (
+                <label className="form-field">
+                  Case title (optional)
+                  <input name="case_title" value={title} onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Describe the activity" maxLength={200} disabled={saving} />
+                </label>
+              )}
               <button
                 className="btn btn-primary"
                 disabled={saving || (!finding.investigation_id && !canWrite)}
@@ -136,6 +146,7 @@ export function FindingReview({ id, onBack, onOpen, canWrite }) {
 }
 
 export default function CaseDetail({ id, canWrite, users, previous, next, compare, refresh, isDemo }) {
+  const { demo } = useSession();
   const time = (value) => eventTime(value, isDemo);
   const [tab, setTab] = useState('Evidence');
   const [copyStatus, setCopyStatus] = useState('');
@@ -286,10 +297,14 @@ export default function CaseDetail({ id, canWrite, users, previous, next, compar
           <Icon name="history" size={17} />
           Source history
         </button>
-        <button className="text-btn" onClick={copyLink}>
-          <Icon name="link" size={17} />
-          Copy case link
-        </button>
+        {demo?.workspace ? (
+          <a className="text-btn mobile-new-case" href="#investigations?unclaimed=1">New case</a>
+        ) : (
+          <button className="text-btn" onClick={copyLink}>
+            <Icon name="link" size={17} />
+            Copy case link
+          </button>
+        )}
         {accounts.length === 1 && (
           <a className="text-btn" href={'#events?account=' + encodeURIComponent(accounts[0])}>
             <Icon name="user" size={17} />

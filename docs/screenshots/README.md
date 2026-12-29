@@ -17,7 +17,7 @@ The documentation database is not part of the repository.
 | `suspicious.png` | Flagged activity |
 | `findings.png` | Detection findings queue |
 | `finding-evidence.png` | Captured rule evidence |
-| `cases.png` | Read-only case inbox and detection evidence |
+| `cases.png` | Interactive case inbox and detection evidence |
 | `investigation.png` | Inventory case with linked staff evidence |
 | `resolution.png` | Resolved case with a recorded decision |
 | `accounts.png` | Account administration and access history |
@@ -26,8 +26,6 @@ The documentation database is not part of the repository.
 | `portfolio-walkthrough.jpg` | Demo guide |
 | `events-dark.png` | Events overview and explorer, dark mode |
 
-To refresh screenshots, start the application using the root README, provision
-a fresh database with `provision_portfolio` and enable
-`PORTFOLIO_MODE`. Capture each screen after its data has loaded; keep the
-same viewport, leave password fields empty, and review images before committing.
-Use a separate disposable database if you want to preserve your working dataset.
+To refresh screenshots, use the [hosted SQLite startup command](../RENDER-SQLITE.md)
+in a disposable local environment and choose **Explore demo**. Capture each screen
+after its data has loaded, keep the same viewport and leave password fields empty.

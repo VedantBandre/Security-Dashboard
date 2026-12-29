@@ -46,7 +46,7 @@ export default function App() {
   const [logoutError, setLogoutError] = useState(null);
   const [theme, setTheme] = useState(initialTheme);
   const [expanded, setExpanded] = useState(false);
-  const isDemo = Boolean(demo?.initialized_at && user?.role === 'viewer');
+  const isDemo = Boolean(demo?.workspace || (demo?.initialized_at && user?.role === 'viewer'));
   const { page, caseId, params, hash } = useRoute(isDemo);
   const switchTo = theme === 'light' ? 'dark' : 'light';
   useEffect(() => {
@@ -113,6 +113,7 @@ export default function App() {
           caseId={caseId}
           findingId={/^\d+$/.test(params.get('finding')) ? Number(params.get('finding')) : null}
           isDemo={isDemo}
+          unclaimed={params.get('unclaimed') === '1' && Boolean(demo?.workspace)}
         />
       );
       break;
@@ -147,7 +148,7 @@ export default function App() {
         <Brand />
         <WorkspaceSearch />
         <div className="session-actions">
-          {demo?.initialized_at && <PortfolioGuide role={user.role} organization={demo.organization} />}
+          {demo?.initialized_at && <PortfolioGuide role={user.role} organization={demo.organization} interactive={Boolean(demo.workspace)} />}
           {themeButton}
           <details
             className="profile"

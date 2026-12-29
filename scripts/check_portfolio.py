@@ -34,9 +34,12 @@ def main():
     opener = urllib.request.build_opener(NoRedirect())
 
     cookies = SimpleCookie()
+    workspace = None
 
     def request(path, expected, *, forwarded=True, request_host=host, data=None, authenticated=False, token=None):
         headers = {'Host': request_host}
+        if workspace and authenticated:
+            headers['X-Demo-Workspace'] = workspace
         if forwarded:
             headers['X-Forwarded-Proto'] = 'https'
         if authenticated:
@@ -95,17 +98,22 @@ def main():
     request('/auth/demo-login', 403, data=b'{}')
     _, guest = request('/auth/demo-login', 200, data=b'{}', authenticated=True, token=session['csrf_token'])
     guest = json.loads(guest)
-    if guest['user']['username'] != 'portfolio-viewer' or guest['user']['role'] != 'viewer':
-        raise RuntimeError('Public entry must only authenticate the demo Viewer.')
+    workspace = guest['demo'].get('workspace')
+    if options.saved_demo:
+        if not workspace or guest['user']['username'] != 'alex.morgan' or guest['user']['role'] != 'admin':
+            raise RuntimeError('Expected an isolated interactive operator.')
+    elif workspace or guest['user']['username'] != 'portfolio-viewer' or guest['user']['role'] != 'viewer':
+        raise RuntimeError('The shared workspace must stay read-only.')
     _, events = request('/events', 200, authenticated=True)
     events = json.loads(events)
-    if guest['demo'].get('organization') != 'E Corp' or len(events) != 659:
+    if guest['demo'].get('organization') != 'E Corp' or len(events) != (676 if workspace else 659):
         raise RuntimeError('Expected the full E Corp workweek.')
     if not {'Microsoft Entra ID', 'Samba · fs-fin-02', 'GitLab'}.issubset({row['service'] for row in events}):
         raise RuntimeError('Expected cloud, file server and engineering sign-ins.')
-    request('/users', 403, authenticated=True)
-    request('/investigations', 403, data=b'{}', authenticated=True, token=guest['csrf_token'])
-    if options.saved_demo:
+    if not workspace:
+        request('/users', 403, authenticated=True)
+        request('/investigations', 403, data=b'{}', authenticated=True, token=guest['csrf_token'])
+    else:
         _, cases = request('/investigations', 200, authenticated=True)
         cases = json.loads(cases)
         if sorted(case['status'] for case in cases) != ['investigating'] * 2 + ['new'] + ['resolved'] * 4:
@@ -117,8 +125,27 @@ def main():
             raise RuntimeError('Expected six captured Finance failures.')
         if not any(row['ip_address'] == finance['finding']['ip_address'] and row['success'] for row in events):
             raise RuntimeError('Expected a separate successful sign-in in source history.')
-        request(f"/investigations/{cases[0]['id']}/evidence", 403, authenticated=True)
+        _, users = request('/users', 200, authenticated=True)
+        if any(user['username'].startswith('portfolio-') for user in json.loads(users)):
+            raise RuntimeError('The interactive copy exposed shared accounts.')
+        _, findings = request('/findings', 200, authenticated=True)
+        fresh = [row for row in json.loads(findings) if row['investigation_id'] is None]
+        if len(fresh) != 2:
+            raise RuntimeError('Visitors need two unclaimed findings.')
+        create = json.dumps({'finding_id': fresh[0]['id']}).encode()
+        request('/investigations', 403, authenticated=True, data=create)
+        _, created = request('/investigations', 201, authenticated=True, data=create, token=guest['csrf_token'])
+        request(f"/investigations/{json.loads(created)['id']}/notes", 201, authenticated=True,
+                data=b'{"text":"Reviewed in a temporary workspace."}', token=guest['csrf_token'])
+        _, reset = request('/auth/demo-login', 200, authenticated=True, data=b'{}', token=guest['csrf_token'])
+        guest = json.loads(reset)
+        request('/events', 403, authenticated=True)
+        workspace = guest['demo']['workspace']
+        _, clean = request('/investigations', 200, authenticated=True)
+        if len(json.loads(clean)) != len(cases):
+            raise RuntimeError('Reset did not restore the clean case queue.')
     _, signed_out = request('/auth/logout', 200, data=b'{}', authenticated=True, token=guest['csrf_token'])
+    workspace = None
     signed_out = json.loads(signed_out)
     if signed_out['user'] is not None:
         raise RuntimeError('Sign-out must clear public access.')
@@ -126,10 +153,13 @@ def main():
     headers, _ = request('/', 301, forwarded=False)
     if not headers.get('Location', '').startswith('https://'):
         raise RuntimeError('HTTP must redirect to HTTPS.')
-    print('Portfolio smoke check passed: frontend assets, database health, host validation, HTTPS redirect, CSRF, public Viewer entry, read-only permissions, and sign-out.')
+    print('Portfolio smoke check passed: frontend assets, database health, host validation, HTTPS redirect, CSRF, guest permissions and sign-out.')
     if options.saved_demo:
         payload = {'username': 'portfolio-admin', 'password': os.environ['PORTFOLIO_ADMIN_PASSWORD']}
         request('/auth/login', 200, data=json.dumps(payload).encode(), authenticated=True, token=signed_out['csrf_token'])
+        _, shared = request('/investigations', 200, authenticated=True)
+        if len(json.loads(shared)) != 7:
+            raise RuntimeError('Shared case queue was changed.')
         sources = []
         for case in cases:
             _, evidence = request(f"/investigations/{case['id']}/evidence", 200, authenticated=True)

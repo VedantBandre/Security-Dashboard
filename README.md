@@ -6,11 +6,13 @@
 
 Security Dashboard is a SOC demo built with **React, Vite, Django REST Framework, and SQLite**. It turns reported login activity into searchable events, captures evidence when detection rules trigger, and lets analysts track investigations through to a recorded resolution.
 
-[Open the live demo](https://security-dashboard-sqlite-demo-7jo3.onrender.com/) and select **Explore demo** to join E Corp’s fictional security team in read-only mode. Five workdays include 659 synthetic sign-ins across nine services, seven investigations and 13 analyst notes.
+[Open the live demo](https://security-dashboard-sqlite-demo-7jo3.onrender.com/) and select **Explore demo** to join E Corp’s fictional security team. Your private practice copy has 676 synthetic sign-ins across nine services, seven investigations, 13 analyst notes and two findings ready for you to investigate.
+
+**Create a case** with **New case → Review finding → Open investigation**. Name it, assign an analyst, attach evidence and record a decision. Use fictional data only. Reload the page or choose **Interactive demo → Reset demo** to start over.
 
 **Try the Finance case.** Six Microsoft Entra ID sign-ins failed from the same IP. Open **Source history** to find a later success, then read **Notes** to see what the analyst still needs to confirm. [Follow the two-minute walkthrough](docs/ECORP.md).
 
-![Read-only case inbox with the six events behind an alert](docs/screenshots/cases.png)
+![Interactive case inbox with the six events behind an alert](docs/screenshots/cases.png)
 
 > Screenshots show the real application with synthetic accounts and documentation-range IP addresses.
 
@@ -125,13 +127,13 @@ python backend/manage.py seed_demo --scenario rate-abuse --ip 203.0.113.77
 
 The command **appends** data and never resets existing records. Reusing an IP can combine activity with earlier events and is subject to the finding cooldowns below. This command is a trusted local operator tool; network ingestion requires administrator authentication.
 
-The Events view refreshes every five seconds outside the saved read-only demo. Use **Refresh** to update it immediately; refresh the investigation queue when looking for a newly generated finding.
+The Events view refreshes every five seconds outside the portfolio demo. Use **Refresh** to update it immediately; refresh the investigation queue when looking for a newly generated finding.
 
 ## Workspace guide
 
 ### Events: monitor and explore
 
-The overview counts total, successful, failed and suspicious **events** and lists the busiest source IPs. The chart shows 24 hourly intervals. The read-only demo shows 24 ten-minute intervals ending with the latest sample event. Its time filters also use the sample clock.
+The overview counts total, successful, failed and suspicious **events** and lists the busiest source IPs. The chart shows 24 hourly intervals. The portfolio demo shows 24 ten-minute intervals ending with the latest sample event. Its time filters also use the sample clock.
 
 ![Events overview with activity charts, source IPs, and searchable login events](docs/screenshots/events.png)
 
@@ -180,7 +182,7 @@ Select an account name in the evidence table to view its sign-ins by source IP. 
 
 Choose **Start investigation** and use **Manage** to assign an active analyst or administrator and adjust severity. Add notes describing the evidence you reviewed and your next steps. Notes and changes retain the authenticated author's identity and time.
 
-![Staff view with linked firewall and scanner evidence](docs/screenshots/investigation.png)
+![Inventory case with linked firewall and scanner evidence](docs/screenshots/investigation.png)
 
 To resolve an investigating case, open **Manage**, select **True positive**, **False positive**, or **Benign activity**, and supply a closure reason. The saved decision appears alongside the evidence and history.
 
@@ -298,15 +300,15 @@ For a shareable synthetic demo on one free Render service, use the
 on startup and needs no external database.
 
 With `PORTFOLIO_MODE=true` and the sample workspace initialized, visitors can choose
-**Explore demo** on the sign-in page without credentials. The inbox opens an investigation with captured evidence. Select **Read-only demo** in the header to open the walkthrough. Visitors can review alerts, cases and decisions. Administrators sign in with private accounts.
+**Explore demo** without credentials. The hosted SQLite startup script creates a separate, credential-free template. Each visitor session works in a temporary in-memory copy, including practice account administration, scanner reports and firewall policies. On ordinary development and PostgreSQL deployments the same guest entry remains read-only.
 
-![Read-only portfolio workspace with its guided walkthrough](docs/screenshots/portfolio-walkthrough.jpg)
+![Interactive portfolio workspace with its guided walkthrough](docs/screenshots/portfolio-walkthrough.jpg)
 
 Demo access is disabled by default. It requires the `portfolio-v1` initialization
 marker and an active `portfolio-viewer` account with the Viewer role. Disabling the
 mode or deactivating/promoting the account revokes public guest access. This mode
 makes the initialized workspace publicly readable, so enable it only for synthetic
-portfolio data. For a local preview, initialize a fresh development database with
+portfolio data. For a local read-only preview, initialize a fresh development database with
 `provision_portfolio` and the two private password environment values described in
 [the hosting walkthrough](docs/RENDER.md), then start Django with `PORTFOLIO_MODE=true`.
 
@@ -385,7 +387,7 @@ Requiring checks is a repository setting, separate from the workflow file. Backe
 | UI cannot connect or shows stale data | Keep Django running on port 8000; check both terminal logs and the Vite proxy configuration. |
 | Port already in use | Stop the old local server or choose another port and update the proxy target to match. |
 | Sign-in fails | Use the account created by `createsuperuser`; check that it is active. Reset its password with `changepassword`. |
-| Actions unavailable | Check your role. Viewers cannot modify cases; only administrators manage accounts. |
+| Actions unavailable | Check your role. Viewers cannot modify cases. The interactive portfolio operator can manage fictional accounts inside the temporary copy. |
 | CSRF or cookie errors | Use the Vite frontend URL consistently; avoid mixing `localhost` and `127.0.0.1` across separate origins. Check trusted origins if customized. |
 | Database/table errors after pulling changes | Activate the backend environment and run `python backend/manage.py migrate`. |
 | Case update conflict | Choose **Reload case**, review the latest record, then retry your edit. |

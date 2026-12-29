@@ -1,14 +1,17 @@
 """Initialize a disposable portfolio database once, without resetting records."""
 import os
+from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import connection, transaction
 
 from app.accounts import set_role
+from app.demo_workspace import OPERATOR, enabled
 from app.models import (
     AuditEntry,
     DemoDataset,
@@ -25,7 +28,10 @@ class Command(BaseCommand):
     help = 'Provision synthetic portfolio accounts, events, and cases once, only in an empty database.'
 
     def add_arguments(self, parser):
-        parser.add_argument('--restore-saved-demo', action='store_true',
+        group = parser.add_mutually_exclusive_group()
+        group.add_argument('--interactive-template', action='store_true',
+                           help='Prepare the credential-free template on the disposable SQLite service.')
+        group.add_argument('--restore-saved-demo', action='store_true',
                             help='Restore the saved synthetic portfolio including investigation evidence.')
 
     @transaction.atomic
@@ -42,6 +48,14 @@ class Command(BaseCommand):
             raise CommandError('Portfolio provisioning requires an empty database; existing data was not changed.')
         if any(model.objects.exists() for model in (DetectionCursor, ScannerReport, FirewallPolicySnapshot)):
             raise CommandError('Demo restoration requires an empty database; existing data was not changed.')
+        if options['interactive_template']:
+            if not enabled() or Path(connection.settings_dict['NAME']) != Path(settings.PORTFOLIO_DEMO_TEMPLATE):
+                raise CommandError('Only the separate SQLite demo template can be initialized this way.')
+            operator = User.objects.create_user(username=OPERATOR, first_name='Alex', last_name='Morgan')
+            set_role(operator, 'admin')
+            seed_ecorp(interactive=True)
+            self.stdout.write(self.style.SUCCESS('Prepared the private interactive demo template.'))
+            return
         passwords = {}
         for name in ['PORTFOLIO_ADMIN_PASSWORD', 'PORTFOLIO_VIEWER_PASSWORD']:
             password = os.environ.get(name, '')

@@ -18,5 +18,10 @@ fi
 
 python manage.py migrate --noinput
 python manage.py createcachetable
+# Both files start from the newly migrated empty schema. No real account,
+# login session or visitor data ever enters the interactive template.
+export PORTFOLIO_DEMO_TEMPLATE="$demo_directory/template.sqlite3"
+cp "$PORTFOLIO_SQLITE_PATH" "$PORTFOLIO_DEMO_TEMPLATE"
+PORTFOLIO_SQLITE_PATH="$PORTFOLIO_DEMO_TEMPLATE" python manage.py provision_portfolio --interactive-template
 python manage.py provision_portfolio
 exec gunicorn --config gunicorn.conf.py config.wsgi:application

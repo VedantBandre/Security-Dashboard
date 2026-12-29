@@ -101,7 +101,7 @@ export default function LoginPage() {
                 {busy === 'demo' ? 'Opening workspace…' : 'Explore demo'}
                 <Icon name="arrow" size={22} />
               </button>
-              <span className="login-help">Read-only · Synthetic data · No account required</span>
+              <span className="login-help">{demo.interactive ? 'Private practice copy · Reload to reset · Synthetic data only' : 'Read-only · Synthetic data · No account required'}</span>
               <div className="login-divider">Account sign-in</div>
             </div>
           )}
@@ -142,7 +142,7 @@ export default function LoginPage() {
             </fieldset>
           </form>
           {sessionError && (
-            <button className="text-btn" onClick={refreshSession}>
+            <button className="text-btn" onClick={() => refreshSession(true)}>
               Retry connection
             </button>
           )}

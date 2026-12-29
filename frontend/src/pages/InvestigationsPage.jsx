@@ -93,6 +93,9 @@ function CaseInbox({ caseId, canWrite, isDemo }) {
             <Icon name="refresh" />
           </button>
         </div>
+        {demo?.workspace && (
+          <a className="btn btn-primary new-case" href="#investigations?unclaimed=1">New case</a>
+        )}
         <QueueFilters inbox filters={filters} setFilters={setFilters} />
         {error && (
           <p className="error-banner" role="alert">
@@ -148,7 +151,7 @@ function CaseInbox({ caseId, canWrite, isDemo }) {
         {showDetail && (
           <div className="back-inbox">
             <a href="#cases">← Case inbox</a>
-            {isDemo && <small>Read-only demo</small>}
+            {isDemo && <small>{demo?.workspace ? 'Interactive demo' : 'Read-only demo'}</small>}
           </div>
         )}
         {caseId && !loading && index === -1 && (
@@ -179,10 +182,10 @@ function CaseInbox({ caseId, canWrite, isDemo }) {
   );
 }
 
-function Alerts({ canWrite, findingId: id, isDemo }) {
+function Alerts({ canWrite, findingId: id, isDemo, unclaimed }) {
   const { data: findings, loading, error, refresh } = usePolling(fetchFindings, []);
   const [filters, setFilters] = useState(defaults);
-  const rows = matching(findings, filters);
+  const rows = matching(unclaimed ? findings.filter((row) => !row.investigation_id) : findings, filters);
   if (id)
     return (
       <FindingReview
@@ -200,8 +203,8 @@ function Alerts({ canWrite, findingId: id, isDemo }) {
     <section className="page">
       <div className="page-header">
         <div>
-          <h1>Alerts</h1>
-          <p>Review the rules and event snapshots behind each finding.</p>
+          <h1>{unclaimed ? 'Start a case' : 'Alerts'}</h1>
+          <p>{unclaimed ? 'Choose a finding, review the evidence and select Open investigation.' : 'Review the rules and event snapshots behind each finding.'}</p>
         </div>
         <button className="btn" onClick={refresh}>
           <Icon name="refresh" size={16} />
@@ -215,14 +218,19 @@ function Alerts({ canWrite, findingId: id, isDemo }) {
       )}
       <div className="panel">
         <div className="queue-tabs">
-          <strong>Findings</strong>
+          <strong>{unclaimed ? 'Findings without a case' : 'Findings'}</strong>
+          {unclaimed && <a href="#investigations">All findings</a>}
           <a href="#suspicious">Flagged events</a>
         </div>
         <QueueFilters filters={filters} setFilters={setFilters} />
         {loading ? (
           <p className="loading">Loading findings…</p>
         ) : !rows.length ? (
-          <p className="empty">{error ? 'The queue could not be refreshed.' : 'No matching findings.'}</p>
+          <p className="empty">
+            {error ? 'The queue could not be refreshed.' : unclaimed && findings.every((row) => row.investigation_id)
+              ? 'Every finding has a case. Open Cases to continue, or reset the demo for fresh findings.'
+              : 'No matching findings.'}
+          </p>
         ) : (
           <div className="table-wrapper">
             <table>
@@ -241,7 +249,7 @@ function Alerts({ canWrite, findingId: id, isDemo }) {
                   <tr key={row.id}>
                     <td>
                       <strong>{row.title}</strong>
-                      <span className="record-id">#{row.id}</span>
+                      <span className="record-id">#{row.id}{isDemo && canWrite && !row.investigation_id && ' · No case yet'}</span>
                     </td>
                     <td className="mono">{row.ip_address}</td>
                     <td className={'priority ' + row.severity}>{row.severity}</td>
@@ -275,6 +283,6 @@ export default function InvestigationsPage(props) {
   return props.inbox ? (
     <CaseInbox {...props} canWrite={canWrite} />
   ) : (
-    <Alerts findingId={props.findingId} canWrite={canWrite} isDemo={props.isDemo} />
+    <Alerts findingId={props.findingId} canWrite={canWrite} isDemo={props.isDemo} unclaimed={props.unclaimed} />
   );
 }
