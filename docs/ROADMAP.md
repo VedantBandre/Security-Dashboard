@@ -168,9 +168,9 @@ time, and operator attribution.
 3. **Firewall policy review.** Analysts and administrators can import and compare
    versioned [firewall policy snapshots](FIREWALL_POLICIES.md). The dashboard
    shows added, removed, and modified access rules and ACLs, including changes
-   to access rule order. A shared exporter from the proxy operator tool is a
-   later step. Keep the existing Squid service and
-   its management API on the operator side.
+   to access rule order. Test requests against a saved policy or draft, reorder
+   rules and convert the companion project's three lists into a proposal.
+   The Squid service and its management API remain on the operator side.
 4. **AWS portfolio walkthrough.** Seed a clearly labeled synthetic scanner
    report and firewall snapshot for a read-only visitor. Add a browser check that
    covers the review workflow and verify that imports remain Analyst operations.

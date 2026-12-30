@@ -77,3 +77,8 @@ htmlcov/
 .ruff_cache/
 
 !deployment.env.example
+
+# Operator copies from Proxy-Based-Firewall stay private.
+ban_domains.txt
+allowed_mac.txt
+allowed_ports.txt
