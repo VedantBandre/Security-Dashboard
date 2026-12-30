@@ -697,11 +697,20 @@ test('administrators provision accounts and update access with audited refreshes
             history.push({ id: 1, actor: 'admin', target: data.username, action: 'created', after: users[1], created_at: event.timestamp });
             return reply(users[1]);
         }
-        if (url === '/users/2') { users[1].is_active = false; return reply(users[1]); }
+        if (url === '/users/2') {
+            assert.equal(options.method, 'PATCH');
+            const change = JSON.parse(options.body);
+            writes.push(change);
+            Object.assign(users[1], change);
+            return reply(users[1]);
+        }
         if (url === '/users') return reply(users);
         return success(url);
     }, null, '#accounts', false);
     await waitFor(() => app.document.querySelector('[name="password"]'));
+    const initialRole = app.document.querySelector('form .queue-select select[name="role"]');
+    assert.equal(initialRole.value, 'analyst');
+    assert.deepEqual([...initialRole.options].map(option => option.value), ['viewer', 'analyst', 'admin']);
     app.document.querySelector('[name="username"]').value = 'new-analyst';
     app.document.querySelector('[name="password"]').value = 'initial-password';
     app.document.querySelector('form').dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
@@ -709,6 +718,13 @@ test('administrators provision accounts and update access with audited refreshes
     assert.deepEqual(writes, [{ username: 'new-analyst', password: 'initial-password', role: 'analyst' }]);
     assert.equal(app.document.querySelector('[name="password"]').value, '');
     const row = () => app.document.querySelector('[aria-label="Role for new-analyst"]')?.closest('tr');
+    const role = row().querySelector('.queue-select select');
+    assert.equal(role.value, 'analyst');
+    assert.ok(role.options[0].disabled);
+    role.value = 'viewer';
+    role.dispatchEvent(new app.window.Event('change', { bubbles: true }));
+    await waitFor(() => writes.length === 2 && row()?.querySelector('select').value === 'viewer' && !row().querySelector('button').disabled);
+    assert.deepEqual(writes[1], { role: 'viewer' });
     const action = () => row().querySelector('button');
     assert.equal(action().textContent, 'Deactivate');
     assert.ok(action().classList.contains('btn-danger'));
@@ -716,6 +732,12 @@ test('administrators provision accounts and update access with audited refreshes
     await waitFor(() => row()?.textContent.includes('Inactive'));
     assert.equal(action().textContent, 'Activate');
     assert.ok(!action().classList.contains('btn-danger'));
+    assert.ok(action().classList.contains('btn-success'));
+    action().click();
+    await waitFor(() => row()?.querySelector('button').textContent === 'Deactivate');
+    assert.ok(action().classList.contains('btn-danger'));
+    assert.ok(!action().classList.contains('btn-success'));
+    assert.deepEqual(writes.slice(2), [{ is_active: false }, { is_active: true }]);
     assert.match(app.document.body.textContent, /admin · created · new-analyst/);
 });
 
