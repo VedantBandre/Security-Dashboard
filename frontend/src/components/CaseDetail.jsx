@@ -337,7 +337,7 @@ export default function CaseDetail({ id, canWrite, users, previous, next, compar
       </div>
       <div hidden={tab !== 'Evidence'}>
         <Evidence finding={finding} />
-        {canWrite && <CaseEvidence caseId={id} />}
+        {canWrite && <CaseEvidence caseId={id} caseData={caseData} />}
         {compare && (
           <button className="text-btn compare" onClick={() => openCase(compare.id)}>
             View resolved case #{number(compare.id)}

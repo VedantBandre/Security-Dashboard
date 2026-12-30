@@ -22,7 +22,7 @@ export default function FirewallPoliciesPage({ demo }) {
   }
 
   return <section className="page">
-    <header className="page-header fw-heading"><div>
+    <header className="page-header"><div>
       <h1>Firewall policies</h1>
       <p>Review Squid access rules and try changes without affecting a live proxy.</p>
     </div></header>

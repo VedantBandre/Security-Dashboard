@@ -21,7 +21,7 @@
   display: flex; align-items: center; gap: 8px;
 }
 .inbox-heading { justify-content: space-between; margin-bottom: 12px; }
-.inbox-heading h2 { font-size: 23px; letter-spacing: -.035em; }
+.inbox-heading h2 { font-size: 22px; letter-spacing: -.025em; }
 .case-list .filter-bar { padding: 0; gap: 8px; }
 .case-list .search-field { flex-basis: 100%; }
 .queue-select { display: grid; flex: 0 1 152px; }
@@ -86,7 +86,7 @@
 .case-crumb > div { margin-left: auto; }
 .case-crumb .glyph { border: 1px solid var(--border); border-radius: 50%; width: 34px; height: 34px; }
 .case-heading { gap: 16px; flex-wrap: wrap; margin-block: 9px 16px; }
-.case-heading h1 { font-size: clamp(24px, 2.4vw, 36px); letter-spacing: -.035em; margin: 0; }
+.case-heading h1, .inbox-heading h1 { margin: 0; }
 .case-heading .priority { text-transform: none; border-left: 1px solid var(--border); padding-left: 16px; }
 .case-facts { display: flex; flex-wrap: wrap; gap: 16px 0; margin-bottom: 16px; }
 .case-facts div { padding: 0 clamp(12px,2vw,34px); border-left: 1px solid var(--border); }
@@ -131,6 +131,7 @@
   .case-heading .priority { padding: 0; border: 0; }
 }
 @media (max-width: 900px) {
+  .inbox-heading h2 { font-size: 24px; }
   .inbox { display: block; min-height: 0; }
   .case-list { height: auto; min-height: 64vh; position: static; padding: 16px; }
   .showing-detail .case-list, .inbox:not(.showing-detail) .case-reader { display: none; }
