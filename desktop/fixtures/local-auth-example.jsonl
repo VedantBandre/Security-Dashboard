@@ -1,0 +1,6 @@
+{"v":1,"id":"example-001","source":"training-auth","host":"lab-gateway","type":"auth","observed_at":"2026-12-10T10:00:00Z","actor":"example-user","service":"ssh","src_ip":"192.0.2.44","outcome":"failure"}
+{"v":1,"id":"example-002","source":"training-auth","host":"lab-gateway","type":"auth","observed_at":"2026-12-10T10:00:18Z","actor":"example-user","service":"ssh","src_ip":"192.0.2.44","outcome":"failure"}
+{"v":1,"id":"example-003","source":"training-auth","host":"lab-gateway","type":"auth","observed_at":"2026-12-10T10:00:43Z","actor":"example-user","service":"ssh","src_ip":"192.0.2.44","outcome":"failure"}
+{"v":1,"id":"example-004","source":"training-auth","host":"lab-gateway","type":"auth","observed_at":"2026-12-10T10:01:06Z","actor":"example-user","service":"ssh","src_ip":"192.0.2.44","outcome":"failure"}
+{"v":1,"id":"example-005","source":"training-auth","host":"lab-gateway","type":"auth","observed_at":"2026-12-10T10:01:24Z","actor":"example-user","service":"ssh","src_ip":"192.0.2.44","outcome":"failure"}
+{"v":1,"id":"example-006","source":"training-auth","host":"lab-gateway","type":"auth","observed_at":"2026-12-10T10:01:50Z","actor":"example-user","service":"ssh","src_ip":"192.0.2.44","outcome":"failure"}

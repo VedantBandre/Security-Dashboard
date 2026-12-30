@@ -1,0 +1,36 @@
+.practice { gap: 9px; white-space: nowrap; }
+.offline-dot { width: 8px; height: 8px; background: #89efcb; border-radius: 50%; }
+.practice-dialog { width: min(480px, 94vw); border-radius: 16px; padding: 24px; color: var(--text); background: var(--surface); border: 1px solid var(--border); }
+.practice-dialog::backdrop { background: rgb(5 15 30 / 60%); }
+.practice-dialog p { margin: 14px 0 20px; color: var(--muted); line-height: 1.55; }
+.practice-dialog .glyph { color: var(--text); }
+.practice-dialog .guide-steps { display: grid; gap: 8px; }
+.reset-actions { display: flex; gap: 12px; justify-content: flex-end; }
+.practice-sources { display: grid; align-content: start; gap: 18px; }
+.practice-sources .page-header { margin: 0; }
+.practice-sources .btn { text-decoration: none; }
+@media (max-width: 1080px) {
+  .app .topbar { gap: 8px; padding-inline: 8px; }
+  .app .nav-brand { font-size: 16px; }
+  .app .global-search { width: min(30vw, 320px); }
+}
+
+.workspace-shell { grid-template-columns: minmax(0, 1fr); }
+.workspace-shell .topbar .session-actions { margin-inline-start: auto; }
+.workspace-picker { max-width: 760px; margin: clamp(32px, 10vh, 105px) auto; }
+.workspace-picker h1 { margin-bottom: 20px; }
+.workspace-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.workspace-option {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 10px;
+  min-height: 142px;
+  padding: 20px;
+  text-align: start;
+  color: var(--text);
+}
+.workspace-option:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-soft); }
+.workspace-option svg { color: var(--accent); }
+.workspace-option strong { font-size: 17px; }
+.workspace-option span { color: var(--muted); }
