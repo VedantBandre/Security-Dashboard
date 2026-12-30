@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import Dashboard from './pages/Dashboard';
+import DemoMonitoringPage from './pages/DemoMonitoringPage';
+import DemoEvidenceProvider from './components/DemoEvidenceProvider';
 import SuspiciousPage from './pages/SuspiciousPage';
 import Icon from './components/Icon';
 import InvestigationsPage from './pages/InvestigationsPage';
@@ -93,11 +95,13 @@ export default function App() {
     );
 
   const canReview = ['admin', 'analyst'].includes(user.role);
+  const interactive = canReview && demo?.interactive && demo.workspace;
   const links = [
+    ['cases', 'Cases', 'folder'],
     ['events', 'Events', 'events'],
     ['suspicious', 'Alerts', 'alert'],
-    ['cases', 'Cases', 'folder'],
   ];
+  if (interactive) links.push(['monitoring', 'Monitoring', 'activity']);
   if (canReview)
     links.push(['scanner-reports', 'Scanner reports', 'search'], ['firewall-policies', 'Firewall policies', 'shield']);
   if (user.role === 'admin') links.push(['accounts', 'Accounts', 'user']);
@@ -119,8 +123,11 @@ export default function App() {
     case 'suspicious':
       content = <SuspiciousPage sample={isDemo} key={hash} />;
       break;
+    case 'monitoring':
+      content = interactive ? <DemoMonitoringPage /> : <div className="empty">Monitoring is available in the interactive demo.</div>;
+      break;
     case 'scanner-reports':
-      content = canReview ? <ScannerReportsPage /> : <div className="empty">Analyst access is required.</div>;
+      content = canReview ? <ScannerReportsPage demo={Boolean(interactive)} /> : <div className="empty">Analyst access is required.</div>;
       break;
     case 'firewall-policies':
       content = canReview ? <FirewallPoliciesPage demo={isDemo} /> : <div className="empty">Analyst access is required.</div>;
@@ -188,7 +195,7 @@ export default function App() {
             {sessionError || logoutError}
           </div>
         )}
-        {content}
+        {interactive ? <DemoEvidenceProvider key={demo.workspace}>{content}</DemoEvidenceProvider> : content}
       </main>
     </div>
   );

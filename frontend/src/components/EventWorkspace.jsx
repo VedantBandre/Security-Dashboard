@@ -3,7 +3,9 @@ import { useSession } from '../auth/SessionContext';
 import EventTable from './EventTable';
 import EventDetails from './EventDetails';
 import Icon from './Icon';
+import QueueSelect from './QueueSelect';
 import { filterEvents, eventsCsv } from '../utils/events';
+import './SearchControls.css';
 
 const PAGE_SIZE = 25;
 export default function EventWorkspace({ events, loading, suspiciousOnly = false, end, account, eventId }) {
@@ -64,37 +66,28 @@ export default function EventWorkspace({ events, loading, suspiciousOnly = false
           <span className="sr-only">Search events</span>
           <input
             type="search"
-            placeholder="Search IP, user, service or ID"
+            placeholder="IP, user, service or ID"
             value={query}
             onChange={(e) => change(setQuery, e.target.value)}
           />
         </label>
-        <label className="select-field">
-          <span className="sr-only">Result filter</span>
-          <select value={result} onChange={(e) => change(setResult, e.target.value)}>
-            <option value="all">All results</option>
-            <option value="failed">Failed logins</option>
-            <option value="success">Successful logins</option>
-          </select>
-        </label>
+        <QueueSelect aria-label="Result filter" value={result} onChange={(e) => change(setResult, e.target.value)}>
+          <option value="all">All results</option>
+          <option value="failed">Failed logins</option>
+          <option value="success">Successful logins</option>
+        </QueueSelect>
         {!suspiciousOnly && (
-          <label className="select-field">
-            <span className="sr-only">Detection filter</span>
-            <select value={detection} onChange={(e) => change(setDetection, e.target.value)}>
-              <option value="all">All detections</option>
-              <option value="flagged">Flagged</option>
-              <option value="unflagged">Not flagged</option>
-            </select>
-          </label>
+          <QueueSelect aria-label="Detection filter" value={detection} onChange={(e) => change(setDetection, e.target.value)}>
+            <option value="all">All detections</option>
+            <option value="flagged">Flagged</option>
+            <option value="unflagged">Not flagged</option>
+          </QueueSelect>
         )}
-        <label className="select-field">
-          <span className="sr-only">Time range</span>
-          <select value={period} onChange={(e) => change(setPeriod, e.target.value)}>
-            <option value="all">All time</option>
-            <option value="24h">{end ? 'Sample · last 24h' : 'Last 24 hours'}</option>
-            <option value="7d">{end ? 'Sample · last 7d' : 'Last 7 days'}</option>
-          </select>
-        </label>
+        <QueueSelect aria-label="Time range" value={period} onChange={(e) => change(setPeriod, e.target.value)}>
+          <option value="all">All time</option>
+          <option value="24h">{end ? 'Sample · last 24h' : 'Last 24 hours'}</option>
+          <option value="7d">{end ? 'Sample · last 7d' : 'Last 7 days'}</option>
+        </QueueSelect>
         {sourceIp && <span className="badge badge-clean">Source: {sourceIp}</span>}
         {eventId && <span>Event #{eventId}</span>}
         {(query || eventId || account || sourceIp || result !== 'all' || detection !== 'all' || period !== 'all') && (

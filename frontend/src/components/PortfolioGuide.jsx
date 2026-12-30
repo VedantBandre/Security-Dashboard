@@ -27,8 +27,10 @@ export default function PortfolioGuide({ role, organization, interactive }) {
         <div className="guide-steps">
           {(interactive ? [
             ['investigations?unclaimed=1', 'Start a case', 'Pick a finding, open an investigation, assign it and record a decision.'],
-            ['cases', 'Review the Finance case', 'Compare the six failures with the later success in Source history.'],
-            ['firewall-policies', 'Compare firewall policies', 'Inspect the warehouse proxy change and link the comparison to a case.'],
+            ['investigations/6', 'Review the Finance case', 'Compare six failed sign-ins with the later success in Source history.'],
+            ['monitoring', 'Investigate network activity', 'Replay the Inventory sign-ins, inspect a capture and link evidence to the case.'],
+            ['scanner-reports', 'Review scanner findings', 'Open a report or try importing the fictional sample.'],
+            ['firewall-policies', 'Compare firewall policies', 'Test the Inventory request against two versions and try a new Squid draft.'],
           ] : organization === 'E Corp' ? [
             ['events', 'Explore events', 'Search for elena.rossi and compare her usual sign-ins with the Friday afternoon session.'],
             ['investigations', 'Review findings', 'Compare six failed sign-ins in five minutes with eleven successful sign-ins in one minute.'],

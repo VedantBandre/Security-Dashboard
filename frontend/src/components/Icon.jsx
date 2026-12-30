@@ -1,4 +1,5 @@
 const paths = {
+  activity: 'M2 12h5l3-9 4 18 3-9h5',
   folder: 'M3 5h7l2 3h9v12H3z',
   user: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
   events: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4',

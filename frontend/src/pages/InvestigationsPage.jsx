@@ -89,7 +89,7 @@ function CaseInbox({ caseId, canWrite, isDemo }) {
         <div className="inbox-heading">
           <div>
             {isDemo && demo?.organization && <span className="eyebrow">{demo.organization} · Demo</span>}
-            <h2>Case inbox</h2>
+            {selected ? <h2>Case inbox</h2> : <h1>Case inbox</h1>}
           </div>
           <button className="glyph" aria-label="Refresh cases" onClick={refresh}>
             <Icon name="refresh" />
