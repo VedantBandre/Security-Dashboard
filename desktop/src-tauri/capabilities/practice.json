@@ -1,0 +1,12 @@
+{
+  "identifier": "practice",
+  "description": "The local practice window can only access the in-memory E Corp session.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-reset-practice",
+    "allow-read-practice",
+    "allow-change-practice"
+  ]
+}

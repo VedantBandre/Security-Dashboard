@@ -22,3 +22,6 @@ backend/venv
 **/.env
 **/.env.*
 **/*.env
+
+.desktop-build
+desktop
