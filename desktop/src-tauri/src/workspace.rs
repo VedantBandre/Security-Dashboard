@@ -221,8 +221,15 @@ impl Scope {
     }
 
     fn capture_action(&mut self, epoch: u32, token: u32, action: CaptureAction) -> Result<Value> {
+        let pending = token > self.last_capture;
         let (store, preview) = self.local(epoch)?;
         match preview {
+            // The async discard can reach the mutex before the chooser starts.
+            // Retire that request so it cannot leave a hidden preview behind.
+            Preview::Idle if pending && matches!(action, CaptureAction::Discard) => {
+                self.last_capture = token;
+                Ok(Value::Null)
+            }
             Preview::ReadingCapture(job)
                 if job.token == token && matches!(action, CaptureAction::Discard) =>
             {
@@ -621,6 +628,35 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
         fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn discard_before_the_chooser_starts_retires_only_that_request() {
+        let folder = std::env::temp_dir().join(format!("preview-early-{}", std::process::id()));
+        let mut scope = Scope::default();
+        let epoch = scope.set(
+            1,
+            Active::Local {
+                store: Box::new(
+                    local_store::Store::open(&folder.join("workspace.sqlite3")).unwrap(),
+                ),
+                preview: Preview::Idle,
+            },
+        );
+        assert!(scope
+            .capture_action(epoch + 1, 7, CaptureAction::Discard)
+            .is_err());
+        scope
+            .capture_action(epoch, 1, CaptureAction::Discard)
+            .unwrap();
+        assert!(scope.begin_capture(epoch, 1).is_err());
+        let next = scope.begin_capture(epoch, 2).unwrap();
+        assert!(scope
+            .capture_action(epoch, 1, CaptureAction::Discard)
+            .is_err());
+        assert!(!next.load(Ordering::Acquire));
+        assert!(scope.finish_capture(epoch, 2, Ok(None)).unwrap().is_none());
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

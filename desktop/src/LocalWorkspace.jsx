@@ -330,7 +330,8 @@ function PersonalWorkspace({ epoch }) {
     setCapture({ token: ++captureSequence.current, item })
   }
 
-  function closeCapture(result) {
+  function closeCapture(token, result) {
+    if (token !== captureSequence.current) return
     setCapture(null)
     if (!result) return
     setNotice(result.duplicate ? 'Already linked. The original note and author were kept.' : 'Capture summary linked.')
@@ -448,7 +449,8 @@ function PersonalWorkspace({ epoch }) {
     {action && <p className="muted" role="status">{action}</p>}
     {!preview && actionError && <p className="error-banner" role="alert">{actionError}</p>}
     {notice && <p className="success-banner" role="status">{notice}</p>}
-    {capture && <CapturePreview epoch={epoch} token={capture.token} item={capture.item} onClose={closeCapture}/>}
+    {capture && <CapturePreview key={capture.token} epoch={epoch} token={capture.token}
+      item={capture.item} onClose={result => closeCapture(capture.token, result)}/>}
     {preview && <LocalPreview preview={preview} busy={busy} error={actionError}
       onCancel={cancelPreview} onConfirm={confirmPreview}>
       {preview.type === 'connections' && <>
