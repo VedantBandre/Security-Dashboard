@@ -15,7 +15,7 @@ export default function ActivityTimeline({ events }) {
   const count = sources.reduce((sum, source) => sum + source.events.length, 0);
   const stamp = (ms) => new Date(ms).toISOString().slice(0, 23).replace('T', ' ');
   return (
-    <section className="panel timeline">
+    <section className="timeline">
       <div className="panel-header">
         <div>
           <h2>Sign-in activity</h2>

@@ -35,7 +35,7 @@
 .paths button[aria-pressed=true]::before, .paths button[aria-pressed=true]::after { background: var(--accent); height: 3px; }
 .linked-cases { display: grid; gap: 10px; background: var(--surface); padding: 22px; border: 1px solid var(--border); border-top: 0; border-radius: 0 0 12px 12px; }
 .linked-cases a { font-weight: 500; }
-.timeline { padding: 0 22px 18px; margin-bottom: 22px; }
+.timeline { padding: 0 22px 18px; border-bottom: 1px solid var(--border); }
 .timeline .panel-header { padding-inline: 0; }
 .timeline .chart-legend { padding: 0; }
 .time-bounds { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; gap: 8px; margin: 0 205px 4px 160px; }

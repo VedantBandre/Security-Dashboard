@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import Dashboard from './pages/Dashboard';
 import SuspiciousPage from './pages/SuspiciousPage';
 import Icon from './components/Icon';
@@ -21,7 +21,7 @@ function initialTheme() {
   } catch {
     /* Use the default when storage is unavailable. */
   }
-  return 'light';
+  return 'dark';
 }
 
 function useRoute(isDemo) {
@@ -49,7 +49,7 @@ export default function App() {
   const isDemo = Boolean(demo?.workspace || (demo?.initialized_at && user?.role === 'viewer'));
   const { page, caseId, params, hash } = useRoute(isDemo);
   const switchTo = theme === 'light' ? 'dark' : 'light';
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
       localStorage.setItem('security-dashboard-theme', theme);
@@ -96,13 +96,13 @@ export default function App() {
   const canReview = ['admin', 'analyst'].includes(user.role);
   const links = [
     ['events', 'Events', 'events'],
-    ['investigations', 'Alerts', 'alert'],
+    ['suspicious', 'Alerts', 'alert'],
     ['cases', 'Cases', 'folder'],
   ];
   if (canReview)
     links.push(['scanner-reports', 'Scanner reports', 'search'], ['firewall-policies', 'Firewall policies', 'shield']);
   if (user.role === 'admin') links.push(['accounts', 'Accounts', 'user']);
-  const active = page === 'suspicious' ? 'investigations' : page;
+  const active = page === 'investigations' ? 'suspicious' : page;
   let content;
   switch (page) {
     case 'cases':

@@ -39,7 +39,7 @@ export default function EventWorkspace({ events, loading, suspiciousOnly = false
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <section className="panel event-panel" aria-label="Event explorer">
+    <section className={suspiciousOnly ? 'event-panel' : 'panel event-panel'} aria-label="Event explorer">
       <div className="panel-header">
         <div>
           <h2>{suspiciousOnly ? 'Flagged login events' : 'Event explorer'}</h2>
