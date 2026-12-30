@@ -2,7 +2,7 @@ use super::*;
 
 // Sequence values are never reset by deleting a case or clearing the workspace.
 // An old view cannot edit a later case even if SQLite reuses its row ID.
-const MIGRATE_V1: &str = "
+pub(super) const MIGRATE_V1: &str = "
 ALTER TABLE cases ADD COLUMN status TEXT NOT NULL DEFAULT 'investigating'
     CHECK (status IN ('investigating', 'resolved'));
 ALTER TABLE cases ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
@@ -75,40 +75,45 @@ pub(super) fn prepare(connection: &mut Connection, path: &Path) -> Result<(), St
     let version = tx
         .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
         .map_err(database_error)?;
-    if !matches!(version, 0 | 1 | SCHEMA_VERSION) {
+    if !matches!(version, 0..=SCHEMA_VERSION) {
         return Err("The local workspace database uses an unsupported schema version.".to_owned());
     }
 
     // Only the app's reserved migration snapshot can be expired. An interrupted upgrade
     // may leave it behind. Check the original before expiring any such snapshot.
-    let backup = path.with_extension("sqlite3.v1-migration");
-    let interrupted = backup.try_exists().map_err(|_| BACKUP_ERROR)?;
-    if version == 1 || interrupted {
-        check_database(&tx)?;
-    }
-    if interrupted {
-        if version == 0
-            || !fs::symlink_metadata(&backup)
-                .map_err(|_| BACKUP_ERROR)?
-                .is_file()
-        {
-            return Err(BACKUP_ERROR.into());
+    let migrating = version > 0 && version < SCHEMA_VERSION;
+    for prior in 1..SCHEMA_VERSION {
+        let backup = path.with_extension(format!("sqlite3.v{prior}-migration"));
+        let interrupted = backup.try_exists().map_err(|_| BACKUP_ERROR)?;
+        if (migrating && version == prior) || interrupted {
+            check_database(&tx)?;
         }
-        let previous = Connection::open_with_flags(
-            &backup,
-            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NOFOLLOW,
-        )
-        .map_err(|_| BACKUP_ERROR)?;
-        let version: i64 = previous
-            .query_row("PRAGMA user_version", [], |row| row.get(0))
+        if interrupted {
+            if version == 0
+                || !fs::symlink_metadata(&backup)
+                    .map_err(|_| BACKUP_ERROR)?
+                    .is_file()
+            {
+                return Err(BACKUP_ERROR.into());
+            }
+            let previous = Connection::open_with_flags(
+                &backup,
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
+                    | rusqlite::OpenFlags::SQLITE_OPEN_NOFOLLOW,
+            )
             .map_err(|_| BACKUP_ERROR)?;
-        if version != 1 {
-            return Err(BACKUP_ERROR.into());
+            let version: i64 = previous
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .map_err(|_| BACKUP_ERROR)?;
+            if version != prior {
+                return Err(BACKUP_ERROR.into());
+            }
+            drop(previous);
+            fs::remove_file(&backup).map_err(|_| BACKUP_ERROR)?;
         }
-        drop(previous);
-        fs::remove_file(&backup).map_err(|_| BACKUP_ERROR)?;
     }
-    if version == 1 {
+    let backup = path.with_extension(format!("sqlite3.v{version}-migration"));
+    if migrating {
         // VACUUM INTO requires its own connection. The IMMEDIATE lock above prevents
         // writers from changing the source between this copy and the schema upgrade.
         let target = backup.to_str().ok_or(BACKUP_ERROR)?;
@@ -131,12 +136,31 @@ pub(super) fn prepare(connection: &mut Connection, path: &Path) -> Result<(), St
     if version == 0 {
         tx.execute_batch(SCHEMA).map_err(database_error)?;
     }
-    if version < SCHEMA_VERSION {
+    if version < 2 {
         tx.execute_batch(MIGRATE_V1).map_err(database_error)?;
+    }
+    if version < 3 {
+        tx.execute_batch(flows::SCHEMA).map_err(database_error)?;
+        tx.execute_batch(
+            "
+            CREATE TABLE flow_links (
+                id INTEGER PRIMARY KEY,
+                case_id INTEGER NOT NULL REFERENCES cases (id) ON DELETE CASCADE,
+                flow_id INTEGER NOT NULL REFERENCES flows (id),
+                summary TEXT NOT NULL,
+                author TEXT NOT NULL DEFAULT 'Local analyst',
+                created_at TEXT NOT NULL,
+                note TEXT NOT NULL,
+                UNIQUE (case_id,flow_id)
+            );
+            PRAGMA user_version=3;
+        ",
+        )
+        .map_err(database_error)?;
         check_database(&tx)?;
     }
     tx.commit().map_err(database_error)?;
-    if version == 1 {
+    if migrating {
         // A second instance can finish expiration after the write lock is released.
         match fs::remove_file(backup) {
             Ok(()) => {}

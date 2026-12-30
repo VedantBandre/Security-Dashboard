@@ -1,3 +1,4 @@
+import { ConnectionSummary } from './Monitoring'
 import { useMemo, useState } from 'react'
 import FirewallDiff from '@shared/components/FirewallDiff'
 import QueueSelect from '@shared/components/QueueSelect'
@@ -143,18 +144,20 @@ function LinkedComparison({ epoch, link }) {
   return data && <Comparison data={data}/>
 }
 
+const linkLabels = { report: 'Scanner finding', policy: 'Firewall comparison', flow: 'Connection summary' }
+
 export function LinkedEvidence({ epoch, item, busy, onAttach, onImport }) {
   const [kind, setKind] = useState(null)
   const [review, setReview] = useState(null)
   return <>
-    {item.links.length > 0 ? <ol className="case-timeline">{item.links.map(link => <li key={link.id}>
+    {item.links.length > 0 ? <ol className="case-timeline">{item.links.map(link => <li key={link.kind + link.id}>
       <div>
-        <strong>{link.kind === 'report' ? 'Scanner finding' : 'Firewall comparison'}</strong>
+        <strong>{linkLabels[link.kind]}</strong>
         <time dateTime={link.created_at}>{link.author} · {new Date(link.created_at).toLocaleString()}</time>
       </div>
-      {link.kind === 'report'
-        ? <p>{link.target} · {link.finding.severity} · {link.finding.message}</p>
-        : <p>{link.policy} · {link.before_version} → {link.after_version}</p>}
+      {link.kind === 'report' && <p>{link.target} · {link.finding.severity} · {link.finding.message}</p>}
+      {link.kind === 'policy' && <p>{link.policy} · {link.before_version} → {link.after_version}</p>}
+      {link.kind === 'flow' && <ConnectionSummary flow={link.flow}/>}
       <p>{link.note}</p>
       {link.kind === 'policy' && <>
         <button className="text-btn" aria-expanded={review === link.id}

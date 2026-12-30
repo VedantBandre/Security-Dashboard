@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 import { EvidenceBrowser, LinkedEvidence } from './LocalEvidence'
 import { LocalPreview } from './LocalPreview'
 import { useLocalRead } from './useLocalRead'
+import { Monitoring, ConnectionPreview, ConnectionTimeline } from './Monitoring'
+import { useJournal } from './useJournal'
 import './local-workspace.css'
 
 const sections = {
   events: 'Events', findings: 'Findings', cases: 'Cases',
-  reports: 'Scanner reports', policies: 'Firewall policies',
+  reports: 'Scanner reports', policies: 'Firewall policies', monitoring: 'Monitoring',
 }
 const sourceKinds = { reports: 'report', policies: 'policy' }
 const statusLabel = { investigating: 'Investigating', resolved: 'Resolved' }
@@ -25,7 +27,7 @@ function Timestamp({ value }) {
   )
 }
 
-function ImportSummary({ summary }) {
+function ImportSummary({ summary, countsOnly = false }) {
   const counts = [
     ['Accepted', summary.accepted],
     ['Duplicate', summary.duplicate],
@@ -39,7 +41,7 @@ function ImportSummary({ summary }) {
         <dd>{count}</dd>
       </div>)}
     </dl>
-    {summary.earliest != null && summary.latest != null && (
+    {!countsOnly && summary.earliest != null && summary.latest != null && (
       <p className="muted">Event time range <Timestamp value={summary.earliest}/>{' – '}
         <Timestamp value={summary.latest}/></p>
     )}
@@ -146,7 +148,7 @@ function CaseDetail({ epoch, item, busy, onUpdate, onExport, onDelete, onImport 
   const finding = item.finding
   const resolved = item.status === 'resolved'
   const tabs = {
-    timeline: 'Sign-in evidence', links: 'Linked evidence (' + item.links.length + ')',
+    timeline: 'Sign-in evidence', connections: 'Connections', links: 'Linked evidence (' + item.links.length + ')',
     notes: 'Notes (' + item.notes.length + ')', history: 'History', manage: 'Manage',
   }
 
@@ -187,6 +189,7 @@ function CaseDetail({ epoch, item, busy, onUpdate, onExport, onDelete, onImport 
         <p className="empty">No recorded evidence.</p>
       )}
     </section>}
+    {tab === 'connections' && <ConnectionTimeline item={item} epoch={epoch} refresh={item} busy={busy} onAttach={onUpdate}/>}
     {tab === 'links' && <section className="local-case-section" aria-label="Linked evidence">
       <LinkedEvidence epoch={epoch} item={item} busy={busy} onAttach={onUpdate} onImport={onImport}/>
     </section>}
@@ -234,6 +237,7 @@ function CaseDetail({ epoch, item, busy, onUpdate, onExport, onDelete, onImport 
 function PersonalWorkspace({ epoch }) {
   const [request, setRequest] = useState({ op: 'events', query: '', before: null })
   const [refresh, setRefresh] = useState(0)
+  const monitor = useJournal(epoch, setRefresh)
   const [queryInput, setQueryInput] = useState('')
   const [previousPages, setPreviousPages] = useState([])
   const [caseBack, setCaseBack] = useState('cases')
@@ -317,10 +321,10 @@ function PersonalWorkspace({ epoch }) {
     setPreviousPages(pages => pages.slice(0, -1))
   }
 
-  function chooseFile(kind = null) {
+  function chooseFile(kind = null, connections = null) {
     return mutate('Reading file…', 'Could not preview the selected file.',
-      () => invoke('preview_local_import', { epoch, kind }), summary => {
-        if (summary) setPreview({ type: kind ?? 'events', data: summary })
+      () => invoke('preview_local_import', { epoch, kind, connections }), summary => {
+        if (summary) setPreview({ type: connections ? 'connections' : kind ?? 'events', data: summary })
       })
   }
 
@@ -330,10 +334,10 @@ function PersonalWorkspace({ epoch }) {
       () => invoke('preview_local_export', target), json => setPreview({ type: 'export', target, data: json }))
   }
 
-  function previewDeletion(id, title) {
+  function previewDeletion(id, title, journal = false) {
     return mutate('Checking affected records…', 'Could not preview deletion.',
-      () => invoke('read_local', { epoch, request: { op: 'deletion', id } }),
-      counts => setPreview({ type: 'delete', id, title, data: counts }))
+      () => invoke('read_local', { epoch, request: journal ? { op: 'journal_deletion' } : { op: 'deletion', id } }),
+      counts => setPreview({ type: 'delete', id, title, journal, data: counts }))
   }
 
   function confirmPreview() {
@@ -346,11 +350,18 @@ function PersonalWorkspace({ epoch }) {
         })
     }
     if (preview.type === 'delete') {
-      const deletion = { op: 'delete', id: preview.id, revision: preview.data.revision }
+      const deletion = preview.journal
+        ? { op: 'delete_journal', revision: preview.data.revision }
+        : { op: 'delete', id: preview.id, revision: preview.data.revision }
       return mutate('Deleting…', 'Could not delete the selected records.',
         () => invoke('change_local', { epoch, request: deletion }), () => {
           setPreview(null)
-          if (preview.id == null) {
+          if (preview.journal) {
+            setPreviousPages([])
+            setQueryInput('')
+            setRefresh(n => n + 1)
+            setNotice('Journal history deleted.')
+          } else if (preview.id == null) {
             setReport(null)
             setPreviousPages([])
             setQueryInput('')
@@ -407,6 +418,9 @@ function PersonalWorkspace({ epoch }) {
       <div>
         <h1 id="local-workspace-title">This computer</h1>
         <p>Imported records and case notes stay on this device.</p>
+        {monitor.session && request.op !== 'monitoring' && <button className="text-btn" onClick={() => showSection('monitoring')}>
+          User journal · {monitor.running ? 'Following' : monitor.session.state === 'paused' ? 'Paused' : 'Stopped'} · Manage access
+        </button>}
       </div>
       {request.op === 'events' && <button className="btn btn-primary" onClick={() => chooseFile()} disabled={busy}>
         Choose a file
@@ -420,6 +434,10 @@ function PersonalWorkspace({ epoch }) {
     {notice && <p className="success-banner" role="status">{notice}</p>}
     {preview && <LocalPreview preview={preview} busy={busy} error={actionError}
       onCancel={cancelPreview} onConfirm={confirmPreview}>
+      {preview.type === 'connections' && <>
+        <ConnectionPreview data={preview.data}/>
+        <ImportSummary summary={preview.data} countsOnly/>
+      </>}
       {preview.type === 'events' && <>
         <p>{preview.data.accepted ? 'Confirm to save these sign-ins on this computer.' : 'No new events to import.'}</p>
         <ImportSummary summary={preview.data}/>
@@ -440,12 +458,22 @@ function PersonalWorkspace({ epoch }) {
         <div>
           <h2 id="local-section-title" ref={heading} tabIndex={-1}>{sectionName}</h2>
           {request.op === 'case' && data && <p>{statusLabel[data.status]} · Opened <Timestamp value={data.created_at}/></p>}
+          {request.op === 'monitoring' && data && <p>
+            {(data.database_bytes / 1048576).toFixed(2)} MiB in the local database · {data.events.toLocaleString()} sign-ins
+            {data.last_event && <> · Latest event <Timestamp value={data.last_event}/> local time</>}
+          </p>}
           {request.op === 'events' && <p>Choose an authorized JSON Lines sign-in file to start an investigation.</p>}
         </div>
         {request.op === 'case' && <button className="btn" disabled={busy} onClick={() => showSection(caseBack)}>
           Back to {sections[caseBack].toLowerCase()}
         </button>}
       </header>
+      {request.op === 'monitoring' && <>
+        <Monitoring monitor={monitor} busy={busy} onImport={chooseFile} onDelete={() => previewDeletion(null, '', true)}/>
+        <ConnectionTimeline epoch={epoch} refresh={refresh} busy={busy} onOpen={openCase}/>
+        {data && <p className="monitor-retention muted">Saved records stay here until you delete them. Imports stop at
+          {' '}{data.event_limit.toLocaleString()} sign-ins or {data.flow_limit.toLocaleString()} connections per record type.</p>}
+      </>}
       {request.op === 'events' && <form className="local-event-search" role="search" onSubmit={search}>
         <label className="form-field">Search events
           <input type="search" autoComplete="off" spellCheck={false} maxLength={120} value={queryInput}

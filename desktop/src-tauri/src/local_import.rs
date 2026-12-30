@@ -1,3 +1,4 @@
+use crate::connections;
 use crate::evidence::{self, Evidence, Kind};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
@@ -34,7 +35,7 @@ pub struct Event {
     pub success: bool,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ParsedImport {
     pub events: Vec<Event>,
@@ -78,7 +79,7 @@ struct InputRecord {
     outcome: String,
 }
 
-fn valid_identifier(value: &str, max_bytes: usize) -> bool {
+pub(crate) fn valid_identifier(value: &str, max_bytes: usize) -> bool {
     !value.is_empty()
         && value.len() <= max_bytes
         && value.as_bytes()[0].is_ascii_alphanumeric()
@@ -87,7 +88,7 @@ fn valid_identifier(value: &str, max_bytes: usize) -> bool {
         })
 }
 
-fn valid_actor(value: &str) -> bool {
+pub(crate) fn valid_actor(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 128
         && value.trim() == value
@@ -150,8 +151,7 @@ impl InputRecord {
 
 impl ParsedImport {
     fn push_line(&mut self, line: &[u8], overlong: bool) {
-        let line = line.strip_suffix(b"\r").unwrap_or(line);
-        if overlong || line.len() > MAX_LINE_BYTES {
+        if overlong {
             self.rejected += 1;
         } else if line.iter().all(u8::is_ascii_whitespace) {
             self.skipped += 1;
@@ -192,11 +192,18 @@ impl ParsedImport {
     }
 }
 
-fn parse_input(mut input: impl BufRead) -> Result<ParsedImport, InputProblem> {
-    let mut import = ParsedImport {
-        events: Vec::new(),
-        skipped: 0,
-        rejected: 0,
+fn parse_input(input: impl BufRead) -> Result<ParsedImport, InputProblem> {
+    parse_lines(input, ParsedImport::push_line)
+}
+
+fn parse_lines<T: Default>(
+    mut input: impl BufRead,
+    push_line: fn(&mut T, &[u8], bool),
+) -> Result<T, InputProblem> {
+    let mut import = T::default();
+    let mut emit = |line: &[u8], overlong: bool| {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        push_line(&mut import, line, overlong || line.len() > MAX_LINE_BYTES);
     };
     let mut line = Vec::with_capacity(MAX_LINE_BYTES + 1);
     let mut overlong = false;
@@ -226,14 +233,14 @@ fn parse_input(mut input: impl BufRead) -> Result<ParsedImport, InputProblem> {
         }
         input.consume(consumed);
         if newline.is_some() {
-            import.push_line(&line, overlong);
+            emit(&line, overlong);
             rows += 1;
             line.clear();
             overlong = false;
         }
     }
     if !line.is_empty() || overlong {
-        import.push_line(&line, overlong);
+        emit(&line, overlong);
     }
     Ok(import)
 }
@@ -271,11 +278,27 @@ fn open_selected(path: &Path, max_bytes: usize) -> Result<File, String> {
 }
 
 pub fn parse_selected(path: &Path) -> Result<ParsedImport, String> {
-    let output = worker_output(path, "--local-import-worker", MAX_BYTES, MAX_OUTPUT_BYTES)?;
-    let response: Result<ParsedImport, InputProblem> =
+    parse_worker_lines(path, "--local-import-worker", ParsedImport::is_valid)
+}
+
+pub fn parse_connections(path: &Path) -> Result<connections::Parsed, String> {
+    parse_worker_lines(
+        path,
+        "--connection-worker",
+        |parsed: &connections::Parsed| parsed.is_valid(MAX_ROWS),
+    )
+}
+
+fn parse_worker_lines<T: serde::de::DeserializeOwned>(
+    path: &Path,
+    argument: &str,
+    validate: fn(&T) -> bool,
+) -> Result<T, String> {
+    let output = worker_output(path, argument, MAX_BYTES, MAX_OUTPUT_BYTES)?;
+    let response: Result<T, InputProblem> =
         serde_json::from_slice(&output).map_err(|_| WORKER_FAILURE)?;
     let import = response.map_err(InputProblem::message)?;
-    if !import.is_valid() {
+    if !validate(&import) {
         return Err(WORKER_FAILURE.into());
     }
     Ok(import)
@@ -378,6 +401,10 @@ fn read_worker(child: &mut Child, max_output: usize) -> Result<Vec<u8>, String> 
 
 pub fn run_worker() -> Result<(), String> {
     run_restricted(|| parse_input(io::stdin().lock()))
+}
+
+pub fn run_connection_worker() -> Result<(), String> {
+    run_restricted(|| parse_lines(io::stdin().lock(), connections::Parsed::push_line))
 }
 
 pub fn run_evidence_worker(kind: Kind) -> Result<(), String> {
@@ -566,6 +593,11 @@ pub(crate) fn parse_example(input: &[u8]) -> ParsedImport {
 }
 
 #[cfg(test)]
+pub(crate) fn parse_connection_example(input: &[u8]) -> connections::Parsed {
+    parse_lines(input, connections::Parsed::push_line).unwrap()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Cursor;
@@ -608,6 +640,7 @@ mod tests {
     fn rejects_invalid_schema_ids_and_timestamps_without_returning_raw_content() {
         let rows = [
             VALID.replace("lab-001", "../bad"),
+            VALID.replace("training-auth", "journal/unit.service"),
             VALID.replace("demo-user", r#"demo\u202euser"#),
             VALID.replace("+01:00", ""),
             VALID.replace("2026-12-10", "2380-12-10"),
@@ -624,6 +657,9 @@ mod tests {
     #[test]
     fn validates_worker_output_again() {
         let mut parsed = parse_input(Cursor::new(VALID)).unwrap();
+        parsed.events[0].source = "journal/unit.service".into();
+        assert!(!parsed.is_valid());
+        parsed.events[0].source = "training-auth".into();
         parsed.events[0].observed_unix_nanos = i64::MAX;
         assert!(!parsed.is_valid());
         parsed.rejected = usize::MAX;

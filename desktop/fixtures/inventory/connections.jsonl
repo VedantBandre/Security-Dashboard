@@ -1,0 +1,3 @@
+{"ts":1796901360.123456,"uid":"CStockSync","id.orig_h":"192.0.2.88","id.orig_p":50124,"id.resp_h":"192.0.2.10","id.resp_p":443,"proto":"tcp","duration":0.25,"orig_bytes":250,"resp_bytes":720}
+{"ts":1796901390,"uid":"CSharedNAT","id.orig_h":"192.0.2.88","id.orig_p":50125,"id.resp_h":"192.0.2.25","id.resp_p":53,"proto":"udp","duration":0.001,"orig_bytes":40,"resp_bytes":90}
+{"ts":1796901650.000001,"uid":"CLateSync","id.orig_h":"192.0.2.88","id.orig_p":50126,"id.resp_h":"192.0.2.10","id.resp_p":443,"proto":"tcp"}

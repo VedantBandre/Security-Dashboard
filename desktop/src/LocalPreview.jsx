@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { EvidencePreview } from './LocalEvidence'
 
 const actions = {
+  connections: ['Review connection log', 'Save connections'],
   events: ['Import preview', 'Import events'],
   report: ['Review scanner report', 'Save report'],
   policy: ['Review firewall policy', 'Save snapshot'],
@@ -11,13 +12,17 @@ const actions = {
 const affected = {
   cases: 'Cases', notes: 'Notes', decisions: 'History entries', links: 'Evidence links',
   reports: 'Scanner reports', policies: 'Policy snapshots', events: 'Events',
-  findings: 'Findings', imports: 'Import records',
+  findings: 'Findings', flows: 'Connections', flow_imports: 'Connection logs', imports: 'Import records',
 }
 
 function DeletionPreview({ preview }) {
   const { data, id, title } = preview
   return <>
-    <p>{id == null
+    <p>{preview.journal
+      ? data.events
+        ? 'This removes all saved journal events and their findings, cases, notes and links. Imported files, connections and their host mappings stay available.'
+        : 'There are no saved journal events to delete.'
+      : id == null
       ? 'This permanently clears all investigations and imported data in This computer.'
       : <>This permanently deletes <strong>{title}</strong>, including its notes, decisions and links.
         The finding and imported evidence stay available.</>}</p>
@@ -35,9 +40,11 @@ export function LocalPreview({ preview, busy, error, onCancel, onConfirm, childr
   const { type, data } = preview
   const deleting = type === 'delete'
   const [title, confirm] = deleting
-    ? (preview.id == null ? ['Clear this workspace?', 'Clear workspace'] : ['Delete this case?', 'Delete case'])
+    ? preview.journal ? ['Delete journal history?', 'Delete history']
+      : (preview.id == null ? ['Clear this workspace?', 'Clear workspace'] : ['Delete this case?', 'Delete case'])
     : actions[type]
-  const disabled = busy || data.duplicate || (type === 'events' && !data.accepted)
+  const disabled = busy || data.duplicate === true || (['events', 'connections'].includes(type) && !data.accepted)
+    || (preview.journal && !data.events)
 
   useEffect(() => {
     const element = dialog.current

@@ -10,6 +10,7 @@ fn main() {
             "commit_local_import",
             "preview_local_export",
             "save_local_export",
+            "journal_action",
             "read_local",
             "change_local",
         ]),
