@@ -1,7 +1,10 @@
-use crate::{local_import, local_store, practice};
+use crate::{evidence, local_import, local_store, practice};
 use serde::Deserialize;
 use serde_json::Value;
-use std::path::PathBuf;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use tauri::{Manager, State};
 
@@ -27,7 +30,17 @@ enum Active {
 enum Preview {
     Idle,
     Choosing,
-    Ready(local_import::ParsedImport),
+    Ready(Import),
+    Export {
+        id: i64,
+        revision: i64,
+        json: String,
+    },
+}
+
+enum Import {
+    Events(local_import::ParsedImport),
+    Evidence(Box<evidence::Evidence>),
 }
 
 #[derive(Deserialize)]
@@ -85,7 +98,7 @@ impl Scope {
     fn begin_preview(&mut self, epoch: u32) -> Result<()> {
         let (_, preview) = self.local(epoch)?;
         if !matches!(preview, Preview::Idle) {
-            return Err("Finish or discard the current import preview first.".into());
+            return Err("Finish or discard the current preview first.".into());
         }
         *preview = Preview::Choosing;
         Ok(())
@@ -103,7 +116,7 @@ impl Scope {
     fn finish_preview(
         &mut self,
         epoch: u32,
-        result: Result<Option<local_import::ParsedImport>>,
+        result: Result<Option<Import>>,
     ) -> Result<Option<Value>> {
         self.ensure_choosing(epoch)?;
         let (store, preview) = self.local(epoch)?;
@@ -111,7 +124,10 @@ impl Scope {
         let Some(parsed) = result? else {
             return Ok(None);
         };
-        let summary = store.preview(&parsed)?;
+        let summary = match &parsed {
+            Import::Events(data) => store.preview(data)?,
+            Import::Evidence(data) => store.preview_evidence(data)?,
+        };
         *preview = Preview::Ready(parsed);
         Ok(Some(summary))
     }
@@ -170,10 +186,20 @@ pub fn change_practice(
     Ok(scope.practice(epoch)?.change(epoch, request)?)
 }
 
-async fn pick_import() -> Option<PathBuf> {
-    rfd::AsyncFileDialog::new()
-        .set_title("Choose one sign-in event file")
-        .add_filter("JSON Lines", &["jsonl", "ndjson"])
+async fn pick_import(kind: Option<evidence::Kind>) -> Option<PathBuf> {
+    let dialog = rfd::AsyncFileDialog::new();
+    let dialog = match kind {
+        None => dialog
+            .set_title("Choose one sign-in event file")
+            .add_filter("JSON Lines", &["jsonl", "ndjson"]),
+        Some(evidence::Kind::Report) => dialog
+            .set_title("Choose a saved scanner report")
+            .add_filter("Text report", &["txt", "log"]),
+        Some(evidence::Kind::Policy) => dialog
+            .set_title("Choose a saved firewall policy")
+            .add_filter("JSON snapshot", &["json"]),
+    };
+    dialog
         .pick_file()
         .await
         .map(|file| file.path().to_path_buf())
@@ -183,15 +209,20 @@ async fn pick_import() -> Option<PathBuf> {
 pub async fn preview_local_import(
     state: State<'_, Workspaces>,
     epoch: u32,
+    kind: Option<evidence::Kind>,
 ) -> Result<Option<Value>> {
     state.lock()?.begin_preview(epoch)?;
 
-    let result = if let Some(path) = pick_import().await {
+    let result = if let Some(path) = pick_import(kind).await {
         // The picker can outlive its workspace. Recheck before opening the file.
         state.lock()?.ensure_choosing(epoch)?;
-        match tauri::async_runtime::spawn_blocking(move || local_import::parse_selected(&path))
-            .await
-        {
+        let parsed = tauri::async_runtime::spawn_blocking(move || match kind {
+            Some(kind) => local_import::parse_evidence(&path, kind)
+                .map(|data| Import::Evidence(Box::new(data))),
+            None => local_import::parse_selected(&path).map(Import::Events),
+        })
+        .await;
+        match parsed {
             Ok(result) => result.map(Some),
             Err(_) => Err("Could not run the isolated importer.".into()),
         }
@@ -203,12 +234,13 @@ pub async fn preview_local_import(
 }
 
 #[tauri::command]
-pub fn cancel_local_import(state: State<'_, Workspaces>, epoch: u32) -> Result<()> {
+pub fn cancel_local_preview(state: State<'_, Workspaces>, epoch: u32) -> Result<()> {
     let mut scope = state.lock()?;
-    let (_, preview) = scope.local(epoch)?;
+    let (store, preview) = scope.local(epoch)?;
     if matches!(preview, Preview::Choosing) {
         return Err("Close the file picker or wait for the preview first.".into());
     }
+    store.cancel_deletion();
     *preview = Preview::Idle;
     Ok(())
 }
@@ -222,12 +254,100 @@ pub async fn commit_local_import(state: State<'_, Workspaces>, epoch: u32) -> Re
         let Preview::Ready(parsed) = preview else {
             return Err("Preview a file before importing.".into());
         };
-        let summary = store.commit(parsed)?;
+        let summary = match parsed {
+            Import::Events(data) => store.commit(data)?,
+            Import::Evidence(data) => store.save_evidence(data)?,
+        };
         *preview = Preview::Idle;
         Ok(summary)
     })
     .await
     .map_err(|_| "Could not finish importing that file.".to_owned())?
+}
+
+#[tauri::command]
+pub fn preview_local_export(
+    state: State<'_, Workspaces>,
+    epoch: u32,
+    id: i64,
+    revision: i64,
+) -> Result<String> {
+    let mut scope = state.lock()?;
+    let (store, preview) = scope.local(epoch)?;
+    if !matches!(preview, Preview::Idle) {
+        return Err("Finish or discard the current preview first.".into());
+    }
+    let json = store.redacted_export(id, revision)?;
+    *preview = Preview::Export {
+        id,
+        revision,
+        json: json.clone(),
+    };
+    Ok(json)
+}
+
+// Publish only a complete private file. The hard link fails if a file or symlink
+// already occupies the destination, even if it appeared after the dialog closed.
+fn write_export(path: &Path, json: &str) -> Result<()> {
+    let error = "Could not save the export. Choose a new filename in a writable local folder.";
+    let temporary = path.with_file_name(format!(".security-dashboard-{}.tmp", std::process::id()));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&temporary)
+        .map_err(|_| error)?;
+    let result = file
+        .write_all(json.as_bytes())
+        .and_then(|_| file.sync_all())
+        .and_then(|_| fs::hard_link(&temporary, path));
+    let _ = fs::remove_file(&temporary);
+    result.map_err(|_| error.to_owned())
+}
+
+#[tauri::command]
+pub async fn save_local_export(
+    state: State<'_, Workspaces>,
+    epoch: u32,
+    id: i64,
+    revision: i64,
+) -> Result<bool> {
+    let workspaces = state.inner().clone();
+    let stale = "Review the current case export before saving.";
+    if !matches!(workspaces.lock()?.local(epoch)?.1,
+        Preview::Export { id: case_id, revision: rev, .. } if *case_id == id && *rev == revision)
+    {
+        return Err(stale.into());
+    }
+    let Some(destination) = rfd::AsyncFileDialog::new()
+        .set_title("Save redacted case summary")
+        .set_file_name("case-summary.json")
+        .add_filter("JSON", &["json"])
+        .save_file()
+        .await
+    else {
+        return Ok(false);
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut scope = workspaces.lock()?;
+        let (store, preview) = scope.local(epoch)?;
+        let Preview::Export {
+            id: case_id,
+            revision: rev,
+            json,
+        } = preview
+        else {
+            return Err(stale.into());
+        };
+        if *case_id != id || *rev != revision || *json != store.redacted_export(id, revision)? {
+            return Err(stale.into());
+        }
+        write_export(destination.path(), json)?;
+        *preview = Preview::Idle;
+        Ok(true)
+    })
+    .await
+    .map_err(|_| "Could not save the case export.".to_owned())?
 }
 
 #[tauri::command]
@@ -241,18 +361,48 @@ pub fn read_local(
 }
 
 #[tauri::command]
-pub fn change_local(
+pub async fn change_local(
     state: State<'_, Workspaces>,
     epoch: u32,
     request: local_store::Change,
 ) -> Result<Value> {
-    let mut scope = state.lock()?;
-    scope.local(epoch)?.0.change(request)
+    let workspaces = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut scope = workspaces.lock()?;
+        let (store, preview) = scope.local(epoch)?;
+        if !matches!(preview, Preview::Idle) {
+            return Err("Finish or discard the current preview first.".into());
+        }
+        store.change(request)
+    })
+    .await
+    .map_err(|_| "Could not finish the local workspace change.".to_owned())?
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn export_creates_a_private_file_without_replacing_existing_files() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+
+        let folder = std::env::temp_dir().join(format!("case-export-{}", std::process::id()));
+        fs::create_dir(&folder).unwrap();
+        let path = folder.join("example.json");
+        let alias = folder.join("link.json");
+        write_export(&path, "{}").unwrap();
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        symlink(&path, &alias).unwrap();
+        assert!(write_export(&alias, "replaced").is_err());
+        assert!(write_export(&path, "replaced").is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
+        fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[test]
     fn old_commands_and_preview_results_cannot_cross_workspace_boundaries() {

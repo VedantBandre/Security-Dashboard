@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import { invoke } from '@tauri-apps/api/core'
 import { SessionContext } from '@shared/auth/SessionContext'
 import Brand from '@shared/components/Brand'
-import shield from '../src-tauri/icons/128x128.png'
 import Icon from '@shared/components/Icon'
 import WorkspaceSearch from '@shared/components/WorkspaceSearch'
 import InvestigationsPage from '@shared/pages/InvestigationsPage'
@@ -99,7 +98,7 @@ function PracticeDesktop({ controls, onReset, busy, error }) {
   return <SessionContext.Provider value={session}>
     <div className="app">
       <header className="topbar">
-        <Brand icon={shield}/>
+        <Brand/>
         <WorkspaceSearch/>
         <div className="session-actions">
           <PracticeGuide onReset={onReset} busy={busy}/>
@@ -190,7 +189,7 @@ function Desktop() {
 
   return <div className="app workspace-shell">
     <header className="topbar">
-      <Brand icon={shield}/>
+      <Brand/>
       <div className="session-actions">{controls}</div>
     </header>
     <main className="main">

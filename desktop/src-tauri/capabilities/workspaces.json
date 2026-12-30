@@ -10,8 +10,10 @@
     "allow-read-practice",
     "allow-change-practice",
     "allow-preview-local-import",
-    "allow-cancel-local-import",
+    "allow-cancel-local-preview",
     "allow-commit-local-import",
+    "allow-preview-local-export",
+    "allow-save-local-export",
     "allow-read-local",
     "allow-change-local"
   ]

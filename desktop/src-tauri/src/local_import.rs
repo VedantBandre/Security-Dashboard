@@ -1,3 +1,4 @@
+use crate::evidence::{self, Evidence, Kind};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufWriter, Read, Write};
@@ -46,6 +47,7 @@ enum InputProblem {
     Unreadable,
     TooLarge,
     TooManyRows,
+    InvalidEvidence(Kind),
 }
 
 impl InputProblem {
@@ -53,6 +55,7 @@ impl InputProblem {
         match self {
             Self::Unreadable => "The selected file could not be read.",
             Self::TooLarge => "The selected file exceeds the 32 MiB import limit.",
+            Self::InvalidEvidence(kind) => kind.invalid(),
             Self::TooManyRows => "The selected file exceeds the 100,000-line import limit.",
         }
         .into()
@@ -235,7 +238,7 @@ fn parse_input(mut input: impl BufRead) -> Result<ParsedImport, InputProblem> {
     Ok(import)
 }
 
-fn open_selected(path: &Path) -> Result<File, String> {
+fn open_selected(path: &Path, max_bytes: usize) -> Result<File, String> {
     let not_regular =
         || "Choose a regular file. Symbolic links and special files are unsupported.".to_string();
     let unreadable = || InputProblem::Unreadable.message();
@@ -255,18 +258,56 @@ fn open_selected(path: &Path) -> Result<File, String> {
     if (metadata.dev(), metadata.ino()) != (selection.dev(), selection.ino()) {
         return Err("The selected file changed while opening. Choose it again.".into());
     }
-    if metadata.len() > MAX_BYTES as u64 {
-        return Err(InputProblem::TooLarge.message());
+    if metadata.len() > max_bytes as u64 {
+        return Err(match max_bytes {
+            MAX_BYTES => InputProblem::TooLarge.message(),
+            _ => format!(
+                "The selected file exceeds the {} KiB limit.",
+                max_bytes / 1024
+            ),
+        });
     }
     Ok(file)
 }
 
 pub fn parse_selected(path: &Path) -> Result<ParsedImport, String> {
-    let file = open_selected(path)?;
+    let output = worker_output(path, "--local-import-worker", MAX_BYTES, MAX_OUTPUT_BYTES)?;
+    let response: Result<ParsedImport, InputProblem> =
+        serde_json::from_slice(&output).map_err(|_| WORKER_FAILURE)?;
+    let import = response.map_err(InputProblem::message)?;
+    if !import.is_valid() {
+        return Err(WORKER_FAILURE.into());
+    }
+    Ok(import)
+}
+
+pub fn parse_evidence(path: &Path, kind: Kind) -> Result<Evidence, String> {
+    let argument = match kind {
+        Kind::Report => "--report-worker",
+        Kind::Policy => "--policy-worker",
+    };
+    // Allow room for the JSON envelope and escaping of scanner messages.
+    let output = worker_output(path, argument, kind.byte_limit(), 4 * kind.byte_limit())?;
+    let response: Result<Evidence, InputProblem> =
+        serde_json::from_slice(&output).map_err(|_| WORKER_FAILURE)?;
+    let evidence = response.map_err(InputProblem::message)?;
+    if !evidence.is_canonical(kind) {
+        return Err(WORKER_FAILURE.into());
+    }
+    Ok(evidence)
+}
+
+fn worker_output(
+    path: &Path,
+    argument: &str,
+    max_bytes: usize,
+    max_output: usize,
+) -> Result<Vec<u8>, String> {
+    let file = open_selected(path, max_bytes)?;
     let executable = std::env::current_exe().map_err(|_| WORKER_FAILURE)?;
     let mut command = Command::new(executable);
     command
-        .arg("--local-import-worker")
+        .arg(argument)
         .current_dir("/")
         .env_clear()
         .stdin(Stdio::from(file))
@@ -285,27 +326,20 @@ pub fn parse_selected(path: &Path) -> Result<ParsedImport, String> {
         });
     }
     let mut child = command.spawn().map_err(|_| WORKER_FAILURE)?;
-    let output = match read_worker(&mut child) {
-        Ok(output) => output,
+    match read_worker(&mut child, max_output) {
+        Ok(output) => Ok(output),
         Err(error) => {
             let _ = child.kill();
             // The import deadline must not depend on reaping a blocked process.
             let _ = thread::Builder::new().spawn(move || {
                 let _ = child.wait();
             });
-            return Err(error);
+            Err(error)
         }
-    };
-    let response: Result<ParsedImport, InputProblem> =
-        serde_json::from_slice(&output).map_err(|_| WORKER_FAILURE)?;
-    let import = response.map_err(InputProblem::message)?;
-    if !import.is_valid() {
-        return Err(WORKER_FAILURE.into());
     }
-    Ok(import)
 }
 
-fn read_worker(child: &mut Child) -> Result<Vec<u8>, String> {
+fn read_worker(child: &mut Child, max_output: usize) -> Result<Vec<u8>, String> {
     let deadline = Instant::now() + WORKER_TIMEOUT;
     let mut stdout = child.stdout.take().ok_or(WORKER_FAILURE)?;
     let fd = stdout.as_raw_fd();
@@ -328,7 +362,7 @@ fn read_worker(child: &mut Child) -> Result<Vec<u8>, String> {
         } else {
             match stdout.read(&mut chunk) {
                 Ok(0) => eof = true,
-                Ok(length) if output.len() + length <= MAX_OUTPUT_BYTES => {
+                Ok(length) if output.len() + length <= max_output => {
                     output.extend_from_slice(&chunk[..length]);
                     continue;
                 }
@@ -343,10 +377,32 @@ fn read_worker(child: &mut Child) -> Result<Vec<u8>, String> {
 }
 
 pub fn run_worker() -> Result<(), String> {
+    run_restricted(|| parse_input(io::stdin().lock()))
+}
+
+pub fn run_evidence_worker(kind: Kind) -> Result<(), String> {
+    if kind == Kind::Report {
+        evidence::prepare_report_patterns();
+    }
+    run_restricted(|| {
+        let mut bytes = Vec::new();
+        // Recheck the size at read time in case the selected file grew.
+        io::stdin()
+            .lock()
+            .take(kind.byte_limit() as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| InputProblem::Unreadable)?;
+        evidence::parse(&bytes, kind).map_err(|_| InputProblem::InvalidEvidence(kind))
+    })
+}
+
+fn run_restricted<T: Serialize>(
+    parse: impl FnOnce() -> Result<T, InputProblem>,
+) -> Result<(), String> {
     restrict_filesystem().map_err(|_| WORKER_FAILURE)?;
     worker_limits().map_err(|_| WORKER_FAILURE)?;
     restrict_syscalls().map_err(|_| WORKER_FAILURE)?;
-    let result = parse_input(io::stdin().lock());
+    let result = parse();
     let mut output = BufWriter::new(io::stdout().lock());
     serde_json::to_writer(&mut output, &result).map_err(|_| WORKER_FAILURE)?;
     output.flush().map_err(|_| WORKER_FAILURE.into())
@@ -505,6 +561,11 @@ fn restrict_syscalls() -> io::Result<()> {
 }
 
 #[cfg(test)]
+pub(crate) fn parse_example(input: &[u8]) -> ParsedImport {
+    parse_input(input).unwrap()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Cursor;
@@ -516,7 +577,7 @@ mod tests {
         let unsupported = VALID.replace(r#""v":1"#, r#""v":2"#);
         let invalid = VALID.replace("2001:0db8::1", "invalid IP");
         let input = format!("\n{unsupported}\n{invalid}\n{VALID}\r\n{VALID}");
-        let parsed = parse_input(Cursor::new(input)).unwrap();
+        let parsed = parse_example(input.as_bytes());
         assert_eq!(
             (parsed.events.len(), parsed.skipped, parsed.rejected),
             (2, 2, 1)
