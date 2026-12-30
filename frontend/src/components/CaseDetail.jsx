@@ -8,6 +8,7 @@ import {
 } from '../api';
 import usePolling from '../hooks/usePolling';
 import Icon from './Icon';
+import QueueSelect from './QueueSelect';
 import { useSession } from '../auth/SessionContext';
 import { eventTime } from '../utils/events';
 import CaseEvidence from './CaseEvidence';
@@ -427,7 +428,7 @@ export default function CaseDetail({ id, canWrite, users, previous, next, compar
               <fieldset disabled={busy || !canWrite}>
                 <label className="form-field">
                   Assigned analyst
-                  <select name="owner_user" defaultValue={caseData.owner_user || ''}>
+                  <QueueSelect name="owner_user" defaultValue={caseData.owner_user || ''}>
                     <option value="">Unassigned</option>
                     {caseData.owner_user && !users.some((user) => user.id === caseData.owner_user) && (
                       <option value={caseData.owner_user}>{caseData.owner} (no longer eligible)</option>
@@ -437,7 +438,7 @@ export default function CaseDetail({ id, canWrite, users, previous, next, compar
                         {user.display_name}
                       </option>
                     ))}
-                  </select>
+                  </QueueSelect>
                 </label>
                 {caseData.owner && !caseData.owner_user && (
                   <p className="section-description">
@@ -446,11 +447,11 @@ export default function CaseDetail({ id, canWrite, users, previous, next, compar
                 )}
                 <label className="form-field">
                   Severity
-                  <select name="severity" defaultValue={caseData.severity}>
+                  <QueueSelect name="severity" defaultValue={caseData.severity}>
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
                     <option value="high">High</option>
-                  </select>
+                  </QueueSelect>
                 </label>
                 <button className="btn" disabled={!canWrite}>
                   Save assignment & severity
@@ -480,14 +481,14 @@ export default function CaseDetail({ id, canWrite, users, previous, next, compar
                 <fieldset disabled={busy || !canWrite}>
                   <label className="form-field">
                     Disposition
-                    <select name="disposition" required defaultValue="">
+                    <QueueSelect name="disposition" required defaultValue="">
                       <option value="" disabled>
                         Select an outcome
                       </option>
                       <option value="true_positive">True positive</option>
                       <option value="false_positive">False positive</option>
                       <option value="benign">Benign activity</option>
-                    </select>
+                    </QueueSelect>
                   </label>
                   <label className="form-field">
                     Closure reason

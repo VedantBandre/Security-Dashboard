@@ -24,51 +24,7 @@
 .inbox-heading h2 { font-size: 22px; letter-spacing: -.025em; }
 .case-list .filter-bar { padding: 0; gap: 8px; }
 .case-list .search-field { flex-basis: 100%; }
-.queue-select { display: grid; flex: 0 1 152px; }
 .case-list .queue-select { flex: 1 1 120px; }
-.queue-select select, .queue-select > svg { grid-area: 1 / 1; }
-.queue-select select {
-  appearance: none;
-  width: 100%;
-  min-width: 0;
-  min-height: 38px;
-  padding: 8px 34px 8px 12px;
-  border-color: color-mix(in srgb, var(--border), var(--input-line) 50%);
-  border-radius: 8px;
-  cursor: pointer;
-}
-.queue-select select:is(:hover, :open) { border-color: var(--accent); }
-.queue-select > svg {
-  place-self: center end;
-  margin-inline-end: 10px;
-  color: var(--muted);
-  pointer-events: none;
-}
-@supports (appearance: base-select) and selector(select::picker(select)) {
-  .queue-select select, .queue-select select::picker(select) { appearance: base-select; }
-  .queue-select select::picker-icon { display: none; }
-  .queue-select select::picker(select) {
-    margin-block-start: 4px;
-    padding: 4px;
-    color: var(--text);
-    background: var(--surface);
-    border: 1px solid var(--input-line);
-    border-radius: 8px;
-    box-shadow: var(--lift);
-  }
-  .queue-select option { gap: 8px; min-height: 34px; padding: 7px 8px; border-radius: 5px; }
-  .queue-select option:checked { color: var(--accent); background: var(--accent-soft); }
-  .queue-select option:is(:hover, :focus-visible) { background: var(--surface-soft); }
-  .queue-select option:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .queue-select option::checkmark { order: 1; margin-inline-start: auto; }
-}
-@media (pointer: coarse) {
-  .queue-select select { min-height: 44px; }
-}
-@media (forced-colors: active) {
-  .queue-select select { appearance: auto; padding-inline-end: 12px; }
-  .queue-select > svg { display: none; }
-}
 .case-list .new-case { width: 100%; justify-content: center; margin-bottom: 12px; text-decoration: none; }
 .case-list h3 { margin: 24px 0 10px; padding-bottom: 9px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .1em; border-bottom: 1px solid var(--border); }
 .case-list h3 span { margin-left: 6px; }
