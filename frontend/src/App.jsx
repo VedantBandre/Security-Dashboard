@@ -64,7 +64,7 @@ export default function App() {
       <span className="sr-only">{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
     </button>
   );
-  if (loading) return <div className="loading">Checking your session…</div>;
+  if (loading && import.meta.env.VITE_RENDER_DEMO !== 'true') return <div className="loading">Checking your session…</div>;
   if (!user)
     return (
       <>

@@ -42,7 +42,8 @@ function DetectionPreview() {
 
 export default function LoginPage() {
   const [visible, setVisible] = useState(false);
-  const { login, loginDemo, demo, error: sessionError, refreshSession } = useSession();
+  const { login, loginDemo, loading, demo: sessionDemo, error: sessionError, refreshSession } = useSession();
+  const demo = loading ? { available: true, organization: 'E Corp', interactive: true } : sessionDemo;
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   async function submit(event) {
@@ -97,16 +98,16 @@ export default function LoginPage() {
           )}
           {demo?.available && (
             <div className="demo-entry">
-              <button className="btn btn-primary" disabled={Boolean(busy || sessionError)} onClick={explore}>
+              <button className="btn btn-primary" disabled={Boolean(loading || busy || sessionError)} onClick={explore}>
                 {busy === 'demo' ? 'Opening workspace…' : 'Explore demo'}
                 <Icon name="arrow" size={22} />
               </button>
-              <span className="login-help">{demo.interactive ? 'Private practice copy · Reload to reset · Synthetic data only' : 'Read-only · Synthetic data · No account required'}</span>
+              <span className="login-help" role="status">{loading ? 'Connecting to the demo server… The first visit can take a minute.' : demo.interactive ? 'Private practice copy · Reload to reset · Synthetic data only' : 'Read-only · Synthetic data · No account required'}</span>
               <div className="login-divider">Account sign-in</div>
             </div>
           )}
           <form onSubmit={submit}>
-            <fieldset disabled={Boolean(busy)}>
+            <fieldset disabled={Boolean(busy || loading)}>
               <label className="form-field">
                 Username
                 <input name="username" autoComplete="username" required maxLength={150} />
