@@ -113,15 +113,25 @@ test('analysts can compare firewall snapshots and import JSON with their session
     const before = { id: 21, policy: 'demo-proxy', version: 'baseline', exported_at: '2026-12-01T10:00:00Z', imported_by: 'analyst-a' };
     const after = { ...before, id: 22, version: 'reviewed', exported_at: '2026-12-02T10:00:00Z' };
     const next = { ...after, id: 23, version: 'latest', exported_at: '2026-12-02T11:00:00Z' };
+    const policy = {
+        schema_version: 1, policy: next.policy, version: next.version, exported_at: next.exported_at,
+        rules: [{ id: 'fallback', action: 'deny', conditions: ['all'] }], acls: [],
+    };
     const app = mount(t, (url, options) => {
         if (url === '/firewall-snapshots' && options.method === 'POST') {
             assert.equal(options.headers['X-CSRFToken'], 'test-csrf');
             assert.equal(options.headers['Content-Type'], 'application/json');
             if (options.body === '{}') return { ok: false, json: async () => ({ rules: [{ id: ['Use a stable ID.'] }] }) };
-            assert.equal(JSON.parse(options.body).version, 'latest');
+            assert.deepEqual(JSON.parse(options.body), policy);
             return { ok: true, json: async () => next };
         }
         if (url === '/firewall-snapshots') return { ok: true, json: async () => [after, before] };
+        const detail = [after, next].find(row => url === '/firewall-snapshots/' + row.id);
+        if (detail) return { ok: true, json: async () => ({ ...policy, ...detail }) };
+        if (url === '/firewall-snapshots/compare?before=22&after=23') {
+            const unchanged = { added: [], removed: [], modified: [] };
+            return { ok: true, json: async () => ({ before: after, after: next, rules: unchanged, acls: unchanged }) };
+        }
         if (url === '/firewall-snapshots/compare?before=21&after=22') return { ok: true, json: async () => ({
             before, after,
             rules: { added: [{ id: 'deny-review', action: 'deny', conditions: ['internal_demo'] }], removed: [], modified: [],
@@ -130,20 +140,172 @@ test('analysts can compare firewall snapshots and import JSON with their session
         }) };
         assert.fail(`Unexpected request to ${url}`);
     }, 'light', '#firewall-policies');
-    await waitFor(() => app.document.querySelector('select')?.value === String(before.id));
+    await waitFor(() => app.document.querySelector('.fw-result'));
+    assert.equal(app.document.querySelector('select').value, String(after.id));
     app.click('Compare versions');
     await waitFor(() => app.document.body.textContent.includes('Rule order changed'));
     assert.match(app.document.body.textContent, /deny internal_demo/);
     assert.match(app.document.body.textContent, /198\.51\.100\.10\/32/);
+    app.click('Import JSON');
+    await waitFor(() => app.document.querySelector('textarea[name="snapshot"]'));
     const snapshot = app.document.querySelector('textarea[name="snapshot"]');
     const submit = () => snapshot.form.dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
     snapshot.value = '{}';
     submit();
     await waitFor(() => app.document.querySelector('[role="alert"]')?.textContent.includes('rules: id: Use a stable ID.'));
-    snapshot.value = '{"version":"latest"}';
+    snapshot.value = JSON.stringify(policy);
     submit();
-    await waitFor(() => app.document.querySelector('[role="status"]')?.textContent.includes('latest'));
+    await waitFor(() => app.document.querySelector('.success-banner[role="status"]')?.textContent.includes('latest'));
+    await waitFor(() => app.document.querySelector('.fw-result'));
+    assert.equal(app.document.querySelector('select').value, String(next.id));
+    app.click('Compare versions');
+    await waitFor(() => app.document.body.textContent.includes('No entries changed.'));
+    assert.ok(app.calls.includes('/firewall-snapshots/compare?before=22&after=23'));
     assert.deepEqual([...app.document.querySelectorAll('select')].map(select => select.value), ['22', '23']);
+});
+
+function mountFirewall(t, snapshots, { retry = false } = {}) {
+    const posts = [];
+    const reply = data => ({ ok: true, json: async () => structuredClone(data) });
+    const details = new Map(snapshots.map(row => [row.id, row]));
+    const summary = ({ id, policy, version, exported_at, imported_by }) => ({ id, policy, version, exported_at, imported_by });
+    const app = mount(t, (url, options) => {
+        if (url === '/firewall-snapshots' && options.method === 'POST') {
+            posts.push(options.body);
+            if (retry && posts.length === 1) return { ok: false, json: async () => ({ detail: 'Try saving again.' }) };
+            const saved = { ...JSON.parse(options.body), id: 99, imported_by: 'analyst-a' };
+            details.set(saved.id, saved);
+            return reply(summary(saved));
+        }
+        if (url === '/firewall-snapshots') return reply(snapshots.map(summary));
+        const match = url.match(/^\/firewall-snapshots\/(\d+)$/);
+        if (match && details.has(Number(match[1]))) return reply(details.get(Number(match[1])));
+        assert.fail('Unexpected request to ' + url);
+    }, 'light', '#firewall-policies');
+    const find = selector => app.document.querySelector(selector);
+    const input = (selector, value) => {
+        const field = find(selector);
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, value);
+        field.dispatchEvent(new app.window.Event('input', { bubbles: true }));
+    };
+    const choose = id => {
+        const select = find('.fw-version select');
+        select.value = String(id);
+        select.dispatchEvent(new app.window.Event('change', { bubbles: true }));
+    };
+    const expectDecision = label => waitFor(() => find('.fw-result strong')?.textContent === label);
+    return { ...app, find, input, choose, expectDecision, posts };
+}
+
+function warehouse(id, entries) {
+    return {
+        id, schema_version: 1, policy: 'warehouse-proxy', version: 'v' + id,
+        exported_at: '2026-12-01T10:00:00Z', imported_by: 'analyst-a',
+        rules: [
+            { id: 'inventory', action: 'allow', conditions: ['warehouse', 'inventory'] },
+            { id: 'default-deny', action: 'deny', conditions: ['all'] },
+        ],
+        acls: [
+            { name: 'inventory', type: 'dstdomain', entries: ['inventory.ecorp.example'] },
+            { name: 'warehouse', type: 'src', entries },
+        ],
+    };
+}
+
+test('switching saved policies re-evaluates the same request without submitting it', async (t) => {
+    const app = mountFirewall(t, [
+        warehouse(18, ['192.0.2.64/28', '192.0.2.80/28']), warehouse(17, ['192.0.2.64/28']),
+    ]);
+    await app.expectDecision('Allowed · inventory');
+    app.input('.fw-ip input', '192.0.2.89');
+    app.choose(17);
+    await app.expectDecision('Denied · default-deny');
+    assert.equal(app.find('.fw-ip input').value, '192.0.2.89');
+    assert.equal(app.find('.fw-match strong').textContent, 'default-deny');
+    app.choose(18);
+    await app.expectDecision('Allowed · inventory');
+    assert.equal(app.find('.fw-ip input').value, '192.0.2.89');
+    assert.deepEqual(app.calls, ['/firewall-snapshots', '/firewall-snapshots/18', '/firewall-snapshots/17', '/firewall-snapshots/18']);
+});
+
+test('editing a saved policy preserves the original and retries the same immutable version', async (t) => {
+    const source = warehouse(17, ['192.0.2.64/28']);
+    const app = mountFirewall(t, [source], { retry: true });
+    await app.expectDecision('Denied · default-deny');
+    app.click('Edit as new version');
+    const list = '[aria-label="warehouse entries"]';
+    await waitFor(() => app.find(list));
+    assert.equal(app.find(list).value, '192.0.2.64/28');
+    app.input(list, '192.0.2.64/28\n192.0.2.80/28');
+    await app.expectDecision('Allowed · inventory');
+    app.find('[aria-label="Move default-deny up"]').click();
+    await app.expectDecision('Denied · default-deny');
+    assert.deepEqual(app.calls, ['/firewall-snapshots', '/firewall-snapshots/17']);
+    app.click('Save snapshot');
+    await waitFor(() => app.find('[role="alert"]')?.textContent.includes('Try saving again.'));
+    app.click('Save snapshot');
+    await waitFor(() => app.find('.fw-version select')?.value === '99');
+    await app.expectDecision('Denied · default-deny');
+    assert.equal(app.posts.length, 2);
+    assert.equal(app.posts[1], app.posts[0]);
+    const saved = JSON.parse(app.posts[0]);
+    assert.equal(new Date(saved.exported_at).toISOString(), saved.exported_at);
+    assert.deepEqual(saved, {
+        schema_version: 1, policy: 'warehouse-proxy', version: 'v18', exported_at: saved.exported_at,
+        rules: [source.rules[1], source.rules[0]],
+        acls: [source.acls[0], { name: 'warehouse', type: 'src', entries: ['192.0.2.64/28', '192.0.2.80/28'] }],
+    });
+    app.choose(17);
+    await waitFor(() => app.find('.fw-rule strong')?.textContent === 'inventory');
+    assert.doesNotMatch(app.find('.fw-lists').textContent, /192\.0\.2\.80/);
+});
+
+test('a Squid draft checks ports, MACs and blocked sites locally and only saves valid lists', async (t) => {
+    const app = mountFirewall(t, []);
+    await app.expectDecision('Allowed · allow-devices');
+    app.input('.fw-port input', '80');
+    await app.expectDecision('Denied · default-deny');
+    app.click('Inventory');
+    await app.expectDecision('Allowed · allow-devices');
+    app.input('.fw-mac input', '02:00:00:00:00:12');
+    await app.expectDecision('Denied · default-deny');
+    app.click('Blocked site');
+    await app.expectDecision('Denied · block-domains');
+    app.click('Inventory');
+    await app.expectDecision('Allowed · allow-devices');
+    const list = '[aria-label="ban_domains entries"]';
+    app.input(list, '.blocked.example.test\nhttps://inventory.ecorp.example');
+    await app.expectDecision('Undetermined');
+    assert.equal(app.find(list).getAttribute('aria-invalid'), 'true');
+    assert.match(app.find('.fw-lists [role="alert"]').textContent, /line 2/);
+    app.click('Save snapshot');
+    await waitFor(() => app.find('.error-banner')?.textContent.includes('Correct the highlighted entries'));
+    assert.deepEqual(app.calls, ['/firewall-snapshots']);
+    app.input(list, '# Review\n.Blocked.Example.Test\n.inventory.ecorp.example\n.blocked.example.test');
+    await app.expectDecision('Denied · block-domains');
+    assert.equal(app.find(list).getAttribute('aria-invalid'), 'false');
+    assert.deepEqual(app.calls, ['/firewall-snapshots']);
+    app.click('Save snapshot');
+    await waitFor(() => app.find('.fw-version select')?.value === '99');
+    await app.expectDecision('Denied · block-domains');
+    assert.equal(app.posts.length, 1);
+    const saved = JSON.parse(app.posts[0]);
+    assert.deepEqual(saved.acls.find(group => group.name === 'ban_domains').entries, ['.blocked.example.test', '.inventory.ecorp.example']);
+    assert.deepEqual(saved.rules[1].conditions, ['allowed_ports', 'allowed_macs']);
+    assert.deepEqual(app.calls, ['/firewall-snapshots', '/firewall-snapshots', '/firewall-snapshots/99']);
+});
+
+test('a first JSON import opens the saved policy and replaces the untouched example', async (t) => {
+    const app = mountFirewall(t, []);
+    await app.expectDecision('Allowed · allow-devices');
+    app.click('Import JSON');
+    await waitFor(() => app.find('textarea[name="snapshot"]'));
+    const snapshot = warehouse(17, ['192.0.2.64/28']);
+    app.find('textarea[name="snapshot"]').value = JSON.stringify(snapshot);
+    app.click('Import snapshot');
+    await app.expectDecision('Denied · default-deny');
+    assert.match(app.find('.fw-toolbar').textContent, /Edit as new version/);
+    assert.equal(app.posts.length, 1);
 });
 
 test('viewers do not request firewall snapshots when opening the private route', async (t) => {

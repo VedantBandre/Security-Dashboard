@@ -184,6 +184,8 @@ Choose **Start investigation** and use **Manage** to assign an active analyst or
 
 ![Inventory case with linked firewall and scanner evidence](docs/screenshots/investigation.png)
 
+In [Firewall policies](docs/FIREWALL_POLICIES.md), test a request against a saved Squid policy, see which rule decides it and try a new version. The offline converter turns the companion firewall project's domain, port and device lists into a proposal. Saving or comparing versions leaves the live proxy unchanged.
+
 To resolve an investigating case, open **Manage**, select **True positive**, **False positive**, or **Benign activity**, and supply a closure reason. The saved decision appears alongside the evidence and history.
 
 ![Resolved investigation with its recorded disposition and closure reason](docs/screenshots/resolution.png)

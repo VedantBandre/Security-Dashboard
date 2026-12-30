@@ -91,3 +91,8 @@ htmlcov/
 **/*.[pP][cC][aA][pP]
 **/*.[pP][cC][aA][pP][nN][gG]
 **/*.[cC][aA][pP]
+
+# Operator copies from Proxy-Based-Firewall stay private.
+ban_domains.txt
+allowed_mac.txt
+allowed_ports.txt

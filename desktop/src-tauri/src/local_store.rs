@@ -148,6 +148,9 @@ pub enum Decision {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Change {
+    SavePolicy {
+        snapshot: String,
+    },
     CreateCase {
         finding_id: i64,
         title: String,
@@ -419,6 +422,7 @@ impl Store {
 
     pub fn change(&mut self, request: Change) -> Result<Value, String> {
         match request {
+            Change::SavePolicy { snapshot } => self.save_policy(&snapshot),
             Change::CreateCase { finding_id, title } => self.create_case(finding_id, &title),
             Change::AddNote { id, revision, text } => self.add_note(id, revision, &text),
             Change::AttachReport {

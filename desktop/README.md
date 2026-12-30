@@ -28,6 +28,12 @@ Write one UTF-8 JSON object per line. Use `v: 1` and `type: "auth"`. Each row ne
 
 The importer accepts up to 32 MiB and 100,000 lines per file and rejects individual lines over 16 KiB. It skips blank lines and otherwise schema-shaped rows with an unsupported version or type. Invalid JSON, missing or extra fields, and invalid field values are rejected. A repeat of the same source, host and record ID is counted as a duplicate. The isolated parser has a 12-second worker deadline and requires Landlock and seccomp support.
 
+## Try a Squid policy
+
+Open **Firewall policies**. In practice, switch between warehouse-proxy v17 and v18 to see why the Inventory request changes from denied to allowed. Select **New Squid draft**, then **Blocked site**. Move the domain rule below the device rule to see the effect of order. Practice edits are temporary.
+
+In **This computer**, change the example lists or edit a saved policy as a new version. **Save snapshot** records the rules and lists locally. The test request stays in the UI. **Compare versions** shows the differences. To use copies of the original project's domain, port and MAC lists, follow the [offline conversion guide](../docs/FIREWALL_POLICIES.md#convert-the-companion-projects-lists), then choose **Import snapshot**. The app does not contact the proxy or change its configuration.
+
 ## Reproduce the Inventory investigation
 
 Use [the synthetic inputs](fixtures/inventory/) in a fresh **This computer** workspace. Each import is optional and shows a preview. The app reads saved observations offline. It never contacts a report target or changes a firewall.

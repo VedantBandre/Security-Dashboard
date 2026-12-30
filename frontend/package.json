@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test tests/demo-relay.test.js && npm run build && node tests/dashboard.test.js"
+    "test": "node --test tests/demo-relay.test.js tests/squid.test.js tests/squid-export.test.js && npm run build && node tests/dashboard.test.js"
   },
   "dependencies": {
     "react": "^19.3.1",

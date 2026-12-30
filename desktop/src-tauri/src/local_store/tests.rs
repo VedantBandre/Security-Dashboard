@@ -805,3 +805,94 @@ fn failed_v3_upgrade_preserves_existing_investigation_for_retry() {
         .attach_capture(id, revision, &capture_summary(), "After migration")
         .unwrap();
 }
+
+#[test]
+fn editor_saves_immutable_policy_versions_and_loads_full_sources_after_comparison() {
+    let dir = TestDirectory::new();
+    let mut store = Store::open(&dir.database()).unwrap();
+    let save = |snapshot: &str| {
+        serde_json::from_value::<Change>(json!({"op":"save_policy", "snapshot":snapshot})).unwrap()
+    };
+    let v17 = include_str!("../../../fixtures/inventory/v17.json");
+    let v18 = include_str!("../../../fixtures/inventory/v18.json");
+    let first = store.change(save(v17)).unwrap();
+    assert_eq!(first["duplicate"], false);
+    let before_id = first["id"].as_i64().unwrap();
+    let original = store.read(Read::Source { id: before_id }).unwrap();
+    let revision = store.read(Read::Deletion { id: None }).unwrap()["revision"].clone();
+
+    let replay = v17.replace("11:00:00Z", "12:00:00+01:00");
+    let duplicate = store.change(save(&replay)).unwrap();
+    assert_eq!(duplicate["duplicate"], true);
+    assert_eq!(duplicate["id"], before_id);
+    assert!(store.change(save(&v18.replace("v18", "v17"))).is_err());
+    assert_eq!(
+        store.read(Read::Deletion { id: None }).unwrap()["revision"],
+        revision
+    );
+    let second = store.change(save(v18)).unwrap();
+    let after_id = second["id"].as_i64().unwrap();
+    assert_ne!(before_id, after_id);
+    drop(store);
+
+    let store = Store::open(&dir.database()).unwrap();
+    let diff = store
+        .read(Read::Compare {
+            before_id,
+            after_id,
+        })
+        .unwrap();
+    assert_eq!(
+        diff["acls"]["modified"][0]["added_entries"],
+        json!(["192.0.2.80/28"])
+    );
+    assert_eq!(
+        store.read(Read::Source { id: before_id }).unwrap(),
+        original
+    );
+    let loaded = store.read(Read::Source { id: after_id }).unwrap();
+    let draft: Value = serde_json::from_str(v18).unwrap();
+    for field in [
+        "schema_version",
+        "policy",
+        "version",
+        "exported_at",
+        "rules",
+        "acls",
+    ] {
+        assert_eq!(loaded[field], draft[field]);
+    }
+    assert_eq!(loaded["kind"], "policy");
+    assert_eq!(loaded["id"], after_id);
+    assert!(loaded["imported_at"].is_string());
+}
+
+#[test]
+fn editor_rejects_malformed_or_oversized_inline_policies_before_saving() {
+    let dir = TestDirectory::new();
+    let mut store = Store::open(&dir.database()).unwrap();
+    let v17 = include_str!("../../../fixtures/inventory/v17.json");
+    let limit = crate::evidence::Kind::Policy.byte_limit();
+    let at_limit = format!("{v17}{}", " ".repeat(limit - v17.len()));
+    let initial = store.read(Read::Deletion { id: None }).unwrap();
+    for snapshot in [
+        "{".to_owned(),
+        include_str!("../../../fixtures/inventory/report.txt").to_owned(),
+        v17.replace("\"schema_version\": 1", "\"schema_version\": 2"),
+        v17.replace("default-deny", "inventory"),
+        v17.replace("2026-12-09T11:00:00Z", "2026-12-09T11:00:00"),
+        v17.replacen('{', "{\"path\":\"not-a-file\",", 1),
+        format!("{at_limit} "),
+    ] {
+        assert!(store.change(Change::SavePolicy { snapshot }).is_err());
+    }
+    assert!(
+        serde_json::from_value::<Change>(json!({"op":"save_policy","snapshot":v17,"id":1}))
+            .is_err()
+    );
+    assert!(serde_json::from_value::<Change>(json!({"op":"save_policy","snapshot":{}})).is_err());
+    assert_eq!(store.read(Read::Deletion { id: None }).unwrap(), initial);
+    assert!(store
+        .change(Change::SavePolicy { snapshot: at_limit })
+        .is_ok());
+}

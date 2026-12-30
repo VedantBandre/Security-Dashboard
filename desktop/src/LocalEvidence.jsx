@@ -1,6 +1,8 @@
+import { invoke } from '@tauri-apps/api/core'
+import FirewallWorkspace from '@shared/components/FirewallWorkspace'
 import { CaptureSummary } from './CapturePreview'
 import { ConnectionSummary } from './Monitoring'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import FirewallDiff from '@shared/components/FirewallDiff'
 import QueueSelect from '@shared/components/QueueSelect'
 import { useLocalRead } from './useLocalRead'
@@ -123,7 +125,23 @@ function PolicyBrowser({ epoch, rows, busy, onAttach }) {
   </>
 }
 
-export function EvidenceBrowser({ epoch, kind, busy, onAttach, refresh }) {
+function LocalPolicies({ epoch, policies, busy, onSave }) {
+  const [recent, setRecent] = useState(null)
+  const read = useCallback(id => invoke('read_local', { epoch, request: { op: 'source', id } }), [epoch])
+  const compare = useCallback((before_id, after_id) => invoke('read_local', {
+    epoch, request: { op: 'compare', before_id, after_id },
+  }), [epoch])
+  // Show the committed version immediately while the source list refreshes.
+  const rows = recent && !policies.some(row => row.id === recent.id) ? [recent, ...policies] : policies
+  async function save(body) {
+    const saved = await onSave(body)
+    if (saved) setRecent(saved)
+    return saved
+  }
+  return <FirewallWorkspace local rows={rows} busy={busy} read={read} compare={compare} save={save}/>
+}
+
+export function EvidenceBrowser({ epoch, kind, busy, onAttach, onSavePolicy, refresh }) {
   const request = useMemo(() => ({ op: 'sources' }), [])
   const { data, error } = useLocalRead(epoch, request, refresh)
   if (error) return <p role="alert">{error}</p>
@@ -132,6 +150,9 @@ export function EvidenceBrowser({ epoch, kind, busy, onAttach, refresh }) {
     return data.reports.length
       ? <ReportBrowser epoch={epoch} rows={data.reports} busy={busy} onAttach={onAttach}/>
       : <p className="muted">Import a saved scanner report to review individual findings.</p>
+  }
+  if (onSavePolicy) {
+    return <LocalPolicies epoch={epoch} policies={data.policies} busy={busy} onSave={onSavePolicy}/>
   }
   if (!data.policies.length) return <p className="muted">Import two exports of the same policy to compare rules and groups.</p>
   const snapshots = [...data.policies].sort((a, b) => Date.parse(a.exported_at) - Date.parse(b.exported_at))

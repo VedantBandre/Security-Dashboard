@@ -99,6 +99,13 @@ class SnapshotSummary(serializers.ModelSerializer):
         fields = ['id', 'policy', 'version', 'exported_at', 'imported_at', 'imported_by']
 
 
+class SnapshotDetail(SnapshotSummary):
+    schema_version = serializers.IntegerField(read_only=True, default=1)
+
+    class Meta(SnapshotSummary.Meta):
+        fields = [*SnapshotSummary.Meta.fields, 'rules', 'acls', 'schema_version']
+
+
 def collection_changes(before, after, key):
     original = {item[key]: item for item in before}
     revised = {item[key]: item for item in after}
@@ -151,6 +158,15 @@ class FirewallSnapshotsView(APIView):
                             status=status.HTTP_409_CONFLICT)
         code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
         return Response(SnapshotSummary(snapshot).data, status=code)
+
+
+@method_decorator(never_cache, name='dispatch')
+class FirewallSnapshotView(APIView):
+    permission_classes = [AnalystPermission]
+
+    def get(self, request, pk):
+        snapshot = get_object_or_404(FirewallPolicySnapshot.objects.select_related('imported_by'), pk=pk)
+        return Response(SnapshotDetail(snapshot).data)
 
 
 @method_decorator(never_cache, name='dispatch')

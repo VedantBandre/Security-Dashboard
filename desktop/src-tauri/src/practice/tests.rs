@@ -70,6 +70,31 @@ fn interactive_fixture_preserves_evidence_and_has_no_credentials() {
 }
 
 #[test]
+fn practice_snapshots_include_ordered_rules_and_version_specific_acls() {
+    let snapshots = Practice::new(1).unwrap().read(Read::Snapshots).unwrap();
+    assert_eq!(snapshots.as_array().unwrap().len(), 2);
+    for snapshot in snapshots.as_array().unwrap() {
+        assert_eq!(snapshot["schema_version"], 1);
+        assert_eq!(
+            snapshot["rules"][0]["conditions"],
+            json!(["warehouse", "inventory"])
+        );
+        assert_eq!(snapshot["rules"][1]["action"], "deny");
+        let warehouse = snapshot["acls"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|acl| acl["name"] == "warehouse")
+            .unwrap();
+        let entries = warehouse["entries"].as_array().unwrap();
+        assert_eq!(
+            entries.contains(&json!("192.0.2.80/28")),
+            snapshot["version"] == "v18"
+        );
+    }
+}
+
+#[test]
 fn lifecycle_is_atomic_and_preserves_audit() {
     let mut p = Practice::new(1).unwrap();
     let id = open_case(&mut p);

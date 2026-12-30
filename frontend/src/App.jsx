@@ -123,7 +123,7 @@ export default function App() {
       content = canReview ? <ScannerReportsPage /> : <div className="empty">Analyst access is required.</div>;
       break;
     case 'firewall-policies':
-      content = canReview ? <FirewallPoliciesPage /> : <div className="empty">Analyst access is required.</div>;
+      content = canReview ? <FirewallPoliciesPage demo={isDemo} /> : <div className="empty">Analyst access is required.</div>;
       break;
     case 'accounts':
       content =
