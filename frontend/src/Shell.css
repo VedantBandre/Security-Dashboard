@@ -5,7 +5,6 @@
   grid-template-columns: 90px minmax(0, 1fr);
   grid-template-rows: var(--bar-height) 1fr;
 }
-.app.expanded { grid-template-columns: 190px minmax(0, 1fr); }
 .topbar, .nav-brand, .session-actions, .demo-guide, .global-search, .glyph, .nav-btn, .dialog-heading {
   display: flex;
   align-items: center;
@@ -14,7 +13,7 @@
   grid-column: 1 / -1;
   background: var(--bar);
   color: white;
-  padding-inline: 12px 20px;
+  padding-inline: 20px;
   gap: 14px;
   position: sticky;
   z-index: 4;
@@ -88,7 +87,6 @@
   background: var(--surface);
   box-shadow: var(--lift), inset 3px 0 var(--accent);
 }
-.expanded .nav-btn { flex-direction: row; justify-content: start; padding-inline: 10px; min-height: 46px; gap: 10px; font-size: 14px; }
 .btn-primary {
   background: linear-gradient(#ffffff15, transparent), var(--accent);
   box-shadow: inset 0 1px #ffffff55, 0 2px 5px #0f49821a;
@@ -113,13 +111,12 @@
   .topbar .global-search:focus-visible { outline-color: white; }
 }
 @media (max-width: 800px) {
-  .app, .app.expanded { display: block; --bar-height: 54px; }
+  .app { display: block; --bar-height: 54px; }
   .topbar { height: var(--bar-height); padding: 0 8px; gap: 2px; }
   .topbar .nav-brand { font-size: 16px; gap: 7px; }
   .topbar .nav-brand svg { width: 27px; }
-  .nav-toggle { display: none; }
   .nav-links { position: static; height: auto; padding: 5px; border-bottom: 1px solid var(--border); display: flex; gap: 3px; flex-wrap: wrap; }
-  .nav-btn, .expanded .nav-btn { flex: 1 1 86px; min-height: 44px; margin: 0; flex-direction: row; justify-content: center; padding: 4px; font-size: 13px; }
+  .nav-btn { flex: 1 1 86px; min-height: 44px; margin: 0; flex-direction: row; justify-content: center; padding: 4px; font-size: 13px; }
   .nav-btn svg { width: 17px; flex-shrink: 0; }
   .nav-btn[aria-current] { box-shadow: var(--lift), inset 0 -3px var(--accent); }
   .session-actions { gap: 0; }
