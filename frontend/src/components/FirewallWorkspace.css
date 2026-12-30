@@ -14,7 +14,7 @@
   color: var(--muted);
 }
 .fw-workspace .form-field { margin: 0; min-width: 0; }
-.fw-workspace :is(input, textarea, select) { border: 1px solid var(--input-line); font-size: 13px; }
+.fw-workspace :is(input, textarea) { border: 1px solid var(--input-line); font-size: 13px; }
 .fw-workspace :is(textarea, code, .fw-index) { font-family: var(--mono); font-size: 12px; }
 .fw-workspace textarea { line-height: 1.65; }
 .fw-workspace .fw-invalid { color: var(--fail); }
@@ -30,8 +30,6 @@
 .fw-nav button:hover, .fw-nav button[aria-pressed=true] { color: var(--accent); border-color: currentColor; }
 .fw-toolbar { align-items: end; gap: 14px; }
 .fw-version, .fw-editor .form-field { display: grid; min-width: 0; flex: 1 1 200px; gap: 6px; max-width: 420px; }
-.fw-version .queue-select { min-width: 0; }
-.fw-version select { background: var(--surface); color: var(--text); text-overflow: ellipsis; }
 .fw-origin { display: grid; flex: 1 1 185px; }
 .fw-editor .fw-help, .fw-import .fw-help { margin-top: 10px; }
 .fw-import { display: grid; gap: 15px; }

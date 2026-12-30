@@ -531,6 +531,9 @@ test('finding review creates a case and persists notes, assignment, resolution, 
     app.click('Start investigation');
     app.click('Manage');
     await waitFor(() => record.status === 'investigating' && app.document.querySelector('[name="disposition"]'));
+    for (const name of ['owner_user', 'severity', 'disposition']) {
+        assert.ok(app.document.querySelector('.queue-select select[name="' + name + '"]'));
+    }
     app.document.querySelector('[name="owner_user"]').value = '2';
     app.click('Save assignment & severity');
     await waitFor(() => app.document.body.textContent.includes('owner: analyst-b') && !app.document.querySelector('[name="owner_user"]').closest('fieldset').disabled);
@@ -598,6 +601,7 @@ test('analysts can attach findings and review the linked firewall diff from a ca
     await waitFor(() => scannerForm()?.querySelector('select option[value="4"]'));
     choose(scannerForm().querySelector('select'), 4);
     await waitFor(() => scannerForm().querySelector('[name="finding_index"] option[value="0"]'));
+    assert.equal(scannerForm().querySelectorAll('.queue-select select').length, 2);
     choose(scannerForm().querySelector('[name="finding_index"]'), 0);
     scannerForm().querySelector('[name="note"]').value = 'Scanner evidence reviewed.';
     app.click('Attach to case');
@@ -607,6 +611,7 @@ test('analysts can attach findings and review the linked firewall diff from a ca
     await waitFor(() => firewallForm()?.querySelector('select option[value="6"]'));
     choose(firewallForm().querySelector('select'), 6);
     await waitFor(() => firewallForm().querySelector('[name="after_id"] option[value="7"]'));
+    assert.equal(firewallForm().querySelectorAll('.queue-select select').length, 2);
     choose(firewallForm().querySelector('[name="after_id"]'), 7);
     app.click('Attach to case');
     await waitFor(() => buttons('Review firewall diff'));
