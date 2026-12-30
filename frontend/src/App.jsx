@@ -45,7 +45,6 @@ export default function App() {
   const { user, demo, loading, error: sessionError, logout } = useSession();
   const [logoutError, setLogoutError] = useState(null);
   const [theme, setTheme] = useState(initialTheme);
-  const [expanded, setExpanded] = useState(false);
   const isDemo = Boolean(demo?.workspace || (demo?.initialized_at && user?.role === 'viewer'));
   const { page, caseId, params, hash } = useRoute(isDemo);
   const switchTo = theme === 'light' ? 'dark' : 'light';
@@ -64,7 +63,7 @@ export default function App() {
       <span className="sr-only">{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
     </button>
   );
-  if (loading) return <div className="loading">Checking your session…</div>;
+  if (loading && import.meta.env.VITE_RENDER_DEMO !== 'true') return <div className="loading">Checking your session…</div>;
   if (!user)
     return (
       <>
@@ -135,16 +134,8 @@ export default function App() {
   }
 
   return (
-    <div className={'app' + (expanded ? ' expanded' : '')} key={user.id + user.role}>
+    <div className="app" key={user.id + user.role}>
       <header className="topbar">
-        <button
-          className="glyph nav-toggle"
-          aria-label="Toggle navigation"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
-          <Icon name="menu" size={22} />
-        </button>
         <Brand />
         <WorkspaceSearch />
         <div className="session-actions">
@@ -184,7 +175,6 @@ export default function App() {
             aria-current={active === route ? 'page' : undefined}
             onClick={() => {
               location.hash = route;
-              setExpanded(false);
             }}
           >
             <Icon name={icon} size={21} />

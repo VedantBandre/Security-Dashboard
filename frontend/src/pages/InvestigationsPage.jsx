@@ -18,6 +18,15 @@ async function fetchReadOnlyInbox() {
   return { cases: await fetchInvestigations(), users: [] };
 }
 
+function QueueSelect({ children, ...props }) {
+  return (
+    <span className="queue-select">
+      <select {...props}>{children}</select>
+      <Icon name="down" size={16} />
+    </span>
+  );
+}
+
 function QueueFilters({ inbox, filters, setFilters }) {
   const bind = (key) => ({ value: filters[key], onChange: (e) => setFilters({ ...filters, [key]: e.target.value }) });
   return (
@@ -32,19 +41,19 @@ function QueueFilters({ inbox, filters, setFilters }) {
         />
       </label>
       {inbox && (
-        <select aria-label="Case status filter" {...bind('status')}>
+        <QueueSelect aria-label="Case status filter" {...bind('status')}>
           <option value="all">All statuses</option>
           <option value="new">New</option>
           <option value="investigating">Investigating</option>
           <option value="resolved">Resolved</option>
-        </select>
+        </QueueSelect>
       )}
-      <select aria-label="Severity filter" {...bind('severity')}>
+      <QueueSelect aria-label="Severity filter" {...bind('severity')}>
         <option value="all">All severities</option>
         <option value="high">High</option>
         <option value="medium">Medium</option>
         <option value="low">Low</option>
-      </select>
+      </QueueSelect>
     </div>
   );
 }

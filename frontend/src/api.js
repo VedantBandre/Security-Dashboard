@@ -17,7 +17,10 @@ async function request(path, options = {}) {
     const headers = { ...options.headers };
     if (workspace) headers['X-Demo-Workspace'] = workspace;
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && csrfToken) headers['X-CSRFToken'] = csrfToken;
-    const res = await fetch(`${BASE}${path}`, { ...options, credentials: 'include', headers });
+    const url = import.meta.env.VITE_RENDER_DEMO === 'true'
+        ? '/api/demo?path=' + encodeURIComponent(path)
+        : `${BASE}${path}`;
+    const res = await fetch(url, { ...options, credentials: 'include', headers });
     const contentType = res.headers?.get('content-type') || '';
     const data = contentType.includes('text/html') ? { detail: 'The request was rejected. Reload the page and try again.' } : await res.json();
     if (!res.ok) {
