@@ -2425,6 +2425,7 @@ name = "security-dashboard"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "regex",
  "rfd",
  "rusqlite",
  "serde",
@@ -2432,6 +2433,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "time",
+ "url",
 ]
 
 [[package]]

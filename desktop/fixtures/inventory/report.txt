@@ -1,0 +1,8 @@
+SCAN REPORT — https://inventory.ecorp.example
+2026-12-10 11:24:00
+=======================================================
+[!] WARN: Session responses use a different cache policy from the inventory application baseline. (Low)
+[+] INFO: The application redirects visitors to the corporate sign-in page. (None)
+-------------------------------------------------------
+Summary - High: 0  Medium: 0  Low: 1
+=======================================================

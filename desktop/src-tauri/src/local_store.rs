@@ -1,3 +1,8 @@
+mod investigations;
+mod migration;
+mod privacy;
+
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::fs::{self, DirBuilder, OpenOptions, Permissions};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
@@ -15,7 +20,7 @@ const MAX_EVENTS: i64 = 250_000;
 const MAX_CASES: i64 = 1_000;
 const MAX_NOTES_PER_CASE: i64 = 200;
 const EVENT_PAGE_SIZE: usize = 100;
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 const DATABASE_ERROR: &str = "The local workspace could not complete the database operation.";
 
 const SCHEMA: &str = "
@@ -95,6 +100,7 @@ FROM findings f LEFT JOIN cases c ON c.finding_id = f.id";
 
 pub struct Store {
     connection: Connection,
+    deletion_preview: Cell<Option<(Option<i64>, i64)>>,
 }
 
 #[derive(Deserialize)]
@@ -104,13 +110,56 @@ pub enum Read {
     Findings,
     Cases,
     Case { id: i64 },
+    Sources,
+    Source { id: i64 },
+    Compare { before_id: i64, after_id: i64 },
+    Deletion { id: Option<i64> },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Decision {
+    Resolve,
+    Reopen,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Change {
-    CreateCase { finding_id: i64, title: String },
-    AddNote { id: i64, text: String },
+    CreateCase {
+        finding_id: i64,
+        title: String,
+    },
+    AddNote {
+        id: i64,
+        revision: i64,
+        text: String,
+    },
+    AttachReport {
+        id: i64,
+        revision: i64,
+        report_id: i64,
+        finding_index: usize,
+        note: String,
+    },
+    AttachPolicy {
+        id: i64,
+        revision: i64,
+        before_id: i64,
+        after_id: i64,
+        note: String,
+    },
+    Decide {
+        id: i64,
+        revision: i64,
+        action: Decision,
+        reason: String,
+    },
+    Delete {
+        #[serde(deserialize_with = "Option::deserialize")]
+        id: Option<i64>,
+        revision: i64,
+    },
 }
 
 #[derive(Serialize)]
@@ -199,25 +248,13 @@ impl Store {
         connection
             .busy_timeout(Duration::from_secs(2))
             .map_err(database_error)?;
-        connection.execute_batch("PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY; PRAGMA trusted_schema = OFF;")
+        connection.execute_batch("PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY; PRAGMA trusted_schema = OFF; PRAGMA secure_delete = ON;")
             .map_err(database_error)?;
-        let tx = connection
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(database_error)?;
-        let version = tx
-            .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
-            .map_err(database_error)?;
-        match version {
-            0 => tx.execute_batch(SCHEMA).map_err(database_error)?,
-            SCHEMA_VERSION => {}
-            _ => {
-                return Err(
-                    "The local workspace database uses an unsupported schema version.".to_owned(),
-                )
-            }
-        }
-        tx.commit().map_err(database_error)?;
-        Ok(Self { connection })
+        migration::prepare(&mut connection, path)?;
+        Ok(Self {
+            connection,
+            deletion_preview: Cell::new(None),
+        })
     }
 
     pub fn preview(&self, parsed: &ParsedImport) -> Result<Value, String> {
@@ -311,23 +348,73 @@ impl Store {
             params![summary.accepted as i64, summary.duplicate as i64, import_id],
         )
         .map_err(database_error)?;
+        investigations::next_revision(&tx)?;
         tx.commit().map_err(database_error)?;
         value(summary)
     }
 
     pub fn read(&self, request: Read) -> Result<Value, String> {
+        // Multi-query details must come from the same snapshot if another instance is open.
+        let _snapshot = self
+            .connection
+            .unchecked_transaction()
+            .map_err(database_error)?;
         match request {
             Read::Events { query, before } => self.events(&query, before),
             Read::Findings => self.findings(),
             Read::Cases => self.cases(),
             Read::Case { id } => self.case_detail(id),
+            Read::Sources => self.sources(),
+            Read::Source { id } => self.source(id),
+            Read::Compare {
+                before_id,
+                after_id,
+            } => self.compare(before_id, after_id),
+            Read::Deletion { id } => self.preview_deletion(id),
         }
     }
 
     pub fn change(&mut self, request: Change) -> Result<Value, String> {
         match request {
             Change::CreateCase { finding_id, title } => self.create_case(finding_id, &title),
-            Change::AddNote { id, text } => self.add_note(id, &text),
+            Change::AddNote { id, revision, text } => self.add_note(id, revision, &text),
+            Change::AttachReport {
+                id,
+                revision,
+                report_id,
+                finding_index,
+                note,
+            } => self.attach(
+                id,
+                revision,
+                investigations::Link::Report {
+                    report_id,
+                    finding_index,
+                },
+                &note,
+            ),
+            Change::AttachPolicy {
+                id,
+                revision,
+                before_id,
+                after_id,
+                note,
+            } => self.attach(
+                id,
+                revision,
+                investigations::Link::Policy {
+                    before_id,
+                    after_id,
+                },
+                &note,
+            ),
+            Change::Decide {
+                id,
+                revision,
+                action,
+                reason,
+            } => self.decide(id, revision, action, &reason),
+            Change::Delete { id, revision } => self.delete(id, revision),
         }
     }
 }
@@ -394,6 +481,8 @@ struct CaseSummary {
     title: String,
     finding_id: i64,
     created_at: String,
+    status: String,
+    revision: i64,
 }
 
 fn case_row(row: &Row<'_>) -> rusqlite::Result<CaseSummary> {
@@ -402,6 +491,8 @@ fn case_row(row: &Row<'_>) -> rusqlite::Result<CaseSummary> {
         title: row.get(1)?,
         finding_id: row.get(2)?,
         created_at: row.get(3)?,
+        status: row.get(4)?,
+        revision: row.get(5)?,
     })
 }
 
@@ -486,7 +577,7 @@ impl Store {
     fn cases(&self) -> Result<Value, String> {
         let mut cases = self
             .connection
-            .prepare_cached("SELECT id, title, finding_id, created_at FROM cases ORDER BY id DESC")
+            .prepare_cached("SELECT id, title, finding_id, created_at, status, revision FROM cases ORDER BY id DESC")
             .map_err(database_error)?;
         let rows = cases
             .query_map([], case_row)
@@ -500,7 +591,7 @@ impl Store {
         let case = self
             .connection
             .query_row(
-                "SELECT id, title, finding_id, created_at FROM cases WHERE id = ?1",
+                "SELECT id, title, finding_id, created_at, status, revision FROM cases WHERE id = ?1",
                 [id],
                 case_row,
             )
@@ -557,7 +648,8 @@ impl Store {
         })?;
         Ok(
             json!({ "id": case.id, "title": case.title, "finding_id": case.finding_id,
-            "created_at": case.created_at, "finding": finding, "notes": notes }),
+            "created_at": case.created_at, "status": case.status, "revision": case.revision,
+            "finding": finding, "notes": notes, "links": self.links(id)?, "history": self.history(id)? }),
         )
     }
 
@@ -584,29 +676,35 @@ impl Store {
         if count >= MAX_CASES {
             return Err("The local workspace has reached its case limit.".to_owned());
         }
+        // Use the sequence for the ID too, so another instance's stale case list
+        // cannot open or preview deletion of a replacement with the same row ID.
+        let revision = investigations::next_revision(&tx)?;
+        let created_at = now()?;
         let inserted = tx
             .execute(
                 "
-            INSERT INTO cases (finding_id, title, created_at)
-            SELECT id, ?2, ?3 FROM findings WHERE id = ?1
+            INSERT INTO cases (id, finding_id, title, created_at, revision)
+            SELECT ?4, id, ?2, ?3, ?4 FROM findings WHERE id = ?1
         ",
-                params![finding_id, title, now()?],
+                params![finding_id, title, created_at, revision],
             )
             .map_err(database_error)?;
         if inserted == 0 {
             return Err("The finding was not found.".to_owned());
         }
         let id = tx.last_insert_rowid();
+        investigations::record_decision(&tx, id, "opened", "", &created_at)?;
         tx.commit().map_err(database_error)?;
         Ok(json!({ "id": id }))
     }
 
-    fn add_note(&mut self, id: i64, text: &str) -> Result<Value, String> {
+    fn add_note(&mut self, id: i64, revision: i64, text: &str) -> Result<Value, String> {
         let text = checked_text(text, 4_000, "Use a note between 1 and 4,000 characters.")?;
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(database_error)?;
+        investigations::revise_case(&tx, id, revision, "investigating", "investigating")?;
         let count = tx
             .query_row(
                 "SELECT count(*) FROM notes WHERE case_id = ?1",
@@ -617,18 +715,11 @@ impl Store {
         if count >= MAX_NOTES_PER_CASE {
             return Err("This case has reached its note limit.".to_owned());
         }
-        let inserted = tx
-            .execute(
-                "
-            INSERT INTO notes (case_id, text, created_at)
-            SELECT id, ?2, ?3 FROM cases WHERE id = ?1
-        ",
-                params![id, text, now()?],
-            )
-            .map_err(database_error)?;
-        if inserted == 0 {
-            return Err("The case was not found.".to_owned());
-        }
+        tx.execute(
+            "INSERT INTO notes (case_id, text, created_at) VALUES (?1, ?2, ?3)",
+            params![id, text, now()?],
+        )
+        .map_err(database_error)?;
         let id = tx.last_insert_rowid();
         tx.commit().map_err(database_error)?;
         Ok(json!({ "id": id }))

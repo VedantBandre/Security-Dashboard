@@ -5,7 +5,7 @@ Security Dashboard is an offline desktop app for investigating sign-in events. I
 ## Choose a workspace
 
 - **Try E Corp offline** opens a fictional investigation inbox. Use **Offline practice** in the top bar for a walkthrough. Start with **New case**, review the SharePoint finding, and enter a title. In the case, add a note or use **Manage** to assign an analyst and record a resolution. The bundled Inventory case shows how scanner and firewall evidence looks when attached.
-- **This computer** opens your personal workspace for analyzing sign-ins you import from a file. Imported events, findings, cases and notes persist on this computer when you leave or restart.
+- **This computer** opens your personal workspace for analyzing sign-ins you import from a file. Sign-ins, findings, saved reports, policy versions and cases persist on this computer when you leave or restart.
 
 Use **Switch workspace** in the top bar to return to the chooser. The practice copy resets when you switch away or close the app. You can also use its reset arrow and select **Restore demo**. A fresh copy has 676 events, nine findings, seven cases and two unclaimed findings. Use fictional notes in practice.
 
@@ -14,7 +14,7 @@ Use **Switch workspace** in the top bar to return to the chooser. The practice c
 1. In **This computer**, select **Choose a file**. Use the native chooser to select one regular `.jsonl` or `.ndjson` file you’re authorized to use.
 2. Review accepted, duplicate, skipped and rejected counts and the accepted events’ date range. **Import events** saves the accepted rows and evaluates the detection rules. **Cancel** discards the preview. Opening the workspace prepares the local database, and no records from the preview are saved before confirmation.
 3. In **Events**, search by account, service, source IP, host or source label. Use **Older events** and **Newer events** to move between pages of up to 100 rows.
-4. Open **Findings**, choose **Create case** on a finding and save the title. Review the frozen evidence timeline and add a note. **Cases** opens saved investigations. Existing evidence snapshots keep their original events when later imports add more data.
+4. Open **Findings**, choose **Create case** on a finding and save the title. Review the frozen evidence timeline and add a note under **Notes**. **Cases** opens saved investigations. Existing evidence snapshots keep their original events when later imports add more data.
 
 The rules group events by source label, host and source IP. **Repeated failed logins** appears when more than five failures occur in five minutes. **High login attempt rate** appears when more than ten attempts, successful or failed, occur in one minute.
 
@@ -27,6 +27,22 @@ Write one UTF-8 JSON object per line. Use `v: 1` and `type: "auth"`. Each row ne
 `source` and `service` accept up to 64 bytes. `id`, `host` and `actor` accept up to 128 bytes. Identifiers start with an ASCII letter or digit and accept letters, digits, `-`, `_`, `.`, `:` and `@`. Account labels may contain spaces and Unicode, with no surrounding whitespace or control characters.
 
 The importer accepts up to 32 MiB and 100,000 lines per file and rejects individual lines over 16 KiB. It skips blank lines and otherwise schema-shaped rows with an unsupported version or type. Invalid JSON, missing or extra fields, and invalid field values are rejected. A repeat of the same source, host and record ID is counted as a duplicate. The isolated parser has a 12-second worker deadline and requires Landlock and seccomp support.
+
+## Reproduce the Inventory investigation
+
+Use [the four synthetic inputs](fixtures/inventory/) in a fresh **This computer** workspace. Each import is optional and shows a preview. The app reads saved observations offline. It never contacts a report target or changes a firewall.
+
+1. In **Events**, choose [sign-ins.jsonl](fixtures/inventory/sign-ins.jsonl) and import the 11 sign-ins. Open **Findings** and create a case from the high attempt rate for `192.0.2.88`. Name it `Inventory retries`.
+2. In **Scanner reports**, import [report.txt](fixtures/inventory/report.txt). The saved report keeps the target origin, reported time and findings. The time zone is unknown. The importer accepts a UTF-8 console report up to 32 KiB with at most 100 findings and checks its severity totals.
+3. In **Firewall policies**, import [v17.json](fixtures/inventory/v17.json) and [v18.json](fixtures/inventory/v18.json). Compare the warehouse group. The added subnet `192.0.2.80/28` contains the client. This overlap is a lead. It cannot establish why the client retried. The [snapshot format](../docs/FIREWALL_POLICIES.md) supports 64 KiB, 100 rules and 50 groups. A changed snapshot requires a new version.
+4. Open **Cases** and select the case. In **Linked evidence**, attach the low-severity scanner finding and the v17 to v18 comparison, recording why each is relevant. Repeating an attachment preserves its original author, note and time.
+5. Under **Manage**, record a resolution reason and select **Resolve case**. To add more evidence, enter a reopening reason and select **Reopen case**. Review the decisions in **History** after restarting.
+
+### Export and delete
+
+Under **Manage**, select **Export redacted JSON**. Review the exact output, then choose a new filename in a local folder that supports hard links. The summary includes the rule, counts, time window, status and decision times. It excludes titles, identities, IP addresses, free text, policy contents and scanner messages. The export is private to the current user and existing files are protected from replacement.
+
+**Delete case** previews the case, notes, decisions and links that will be removed. The original finding and imported records remain available. **Events → Clear workspace data** previews all local records before removing them. Source files and separately saved exports stay on disk. Existing version 1 workspaces upgrade transactionally with a private temporary backup that expires after successful verification.
 
 ## Build the Fedora x86_64 RPM
 
@@ -54,7 +70,7 @@ XDG_DATA_HOME="$desktop_test_data" ./src-tauri/target/release/security-dashboard
 
 1. Open practice, add a fictional note, then switch away and reopen practice to check that the note has disappeared.
 2. Open **This computer**, choose `fixtures/local-auth-example.jsonl`, check six accepted rows and cancel. Check that **Events** is still empty. Choose the file again and import it. Search for `192.0.2.44` and check for six failed sign-ins. Search for an unrelated value to check the empty result.
-3. In **Findings**, select **Create case** on **Repeated failed logins**, name it `Example sign-in review`, and add a fictional note. Its frozen evidence should show all six failures. Close the app, rerun the `XDG_DATA_HOME` command, and reopen the saved case in **This computer**. Check the note and evidence, then select the same sample again. The preview should show six duplicates and zero accepted rows. Cancel the preview.
+3. In **Findings**, select **Create case** on **Repeated failed logins**, name it `Example sign-in review`, and add a fictional note in **Notes**. Its frozen evidence should show all six failures. Close the app, rerun the `XDG_DATA_HOME` command, and reopen the saved case in **This computer**. Check the note and evidence, then select the same sample again. The preview should show six duplicates and zero accepted rows. Cancel the preview.
 4. To check input errors, create a few disposable files with the commands below. Preview the empty file for zero counts and the malformed file for one rejected row. Both previews should have **Import events** disabled. The oversized file should return a preview error. The importer refuses a symbolic link path if the chooser passes it through. If the chooser resolves it to the target, cancel the preview. The worker deadline applies after launch and can be verified separately with a controlled slow-file test.
 
 ```sh
