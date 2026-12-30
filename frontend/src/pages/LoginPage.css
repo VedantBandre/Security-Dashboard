@@ -79,7 +79,20 @@
 .login-card p { color: var(--muted); font-size: 16px; margin: 6px 0 28px; }
 .login-card fieldset { border: none; padding: 0; margin: 0; min-width: 0; }
 .login-card .btn { width: 100%; height: 48px; font-size: 15px; font-weight: 600; border-radius: 10px; }
-.login-card .btn:not(.btn-primary) { border-color: var(--input-line); }
+.login-card .btn-sign-in {
+  color: #064e89;
+  background: #dcedff;
+  border-color: #5b91c3;
+  box-shadow: inset 0 1px #ffffff50, 0 2px 4px #0f498212;
+}
+.login-card .btn-sign-in:hover:not(:disabled) { background: #c9e4ff; border-color: var(--accent); }
+[data-theme='dark'] .login-card .btn-sign-in {
+  color: #e4f3ff;
+  background: #21476d;
+  border-color: #568ec4;
+  box-shadow: inset 0 1px #ffffff18;
+}
+[data-theme='dark'] .login-card .btn-sign-in:hover:not(:disabled) { background: #295984; }
 .login-card .form-field { margin: 0 0 22px; color: var(--text); font-weight: 600; font-size: 14px; }
 .login-card .form-field input { border-color: var(--input-line); height: 46px; font-size: 16px; font-weight: 400; }
 .password-box { position: relative; }

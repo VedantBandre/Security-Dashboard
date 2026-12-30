@@ -15,6 +15,7 @@
   top: var(--bar-height);
   height: calc(100dvh - var(--bar-height));
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 .inbox-heading, .case-crumb, .case-crumb > div, .case-actions, .case-heading, .sample-date, .evidence-summary {
   display: flex; align-items: center; gap: 8px;
@@ -52,16 +53,24 @@
 .case-actions .text-btn { font-size: 14px; font-weight: 500; min-height: 36px; }
 .case-actions .text-btn:hover { background: var(--accent-soft); border-radius: 7px; text-decoration: none; }
 .queue-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
-.panel > .queue-tabs { padding: 4px 22px 0; }
+.alerts-panel > .queue-tabs { padding: 4px clamp(12px, 3vw, 22px) 0; margin-bottom: 0; }
+.alerts-panel > .filter-bar { padding-top: 20px; }
+.alerts-panel > .error-banner { margin: 16px; }
+.alerts-panel .queue-tabs a { text-decoration: none; font-weight: 600; }
+.alerts-panel .queue-tabs a:focus-visible { outline-offset: -3px; }
 .queue-tabs button, .queue-tabs strong, .queue-tabs a { background: none; font-weight: 500; color: var(--muted); padding: 12px 4px; border: 0; border-bottom: 3px solid transparent; font-size: 15px; }
 .queue-tabs button:hover, .queue-tabs a:hover { color: var(--accent); }
-.queue-tabs strong, .queue-tabs button[aria-pressed=true] { border-color: var(--accent); color: var(--text); font-weight: 650; }
+.queue-tabs [aria-current], .queue-tabs button[aria-pressed=true] { border-color: var(--accent); color: var(--text); font-weight: 650; }
 .queue-tabs span { margin-left: 8px; font-size: 13px; }
 .evidence-summary, .outside-list { padding: 12px 14px; border-radius: 8px; background: var(--accent-soft); margin-bottom: 14px; }
 .evidence-summary svg { color: var(--accent); flex-shrink: 0; }
 .evidence th { border-top: 0; background: transparent; font-size: 13px; }
 .evidence td { font-size: 14px; padding-block: 12px; }
-.trigger-row { background: var(--alert-soft); box-shadow: inset 3px 0 var(--alert); }
+.evidence .trigger-row { background: var(--alert-soft); box-shadow: inset 3px 0 var(--alert); }
+[data-theme='dark'] .evidence .trigger-row {
+  background: linear-gradient(90deg, #ff952923, transparent 55%), #ff952919;
+  box-shadow: inset 3px 0 #ffac56;
+}
 .case-detail .panel { margin-block: 18px; background: var(--surface-soft); }
 .case-detail .case-section { max-width: 850px; }
 .case-timeline p, .case-timeline strong { font-size: 14px; }

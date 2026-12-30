@@ -168,23 +168,48 @@ test('built application renders API data, refreshes, polls, and switches tabs', 
     for (const callback of app.intervals.values()) callback();
     await waitFor(() => app.calls.length === 6);
     app.click('Alerts');
-    await waitFor(() => app.document.querySelector('a[href="#suspicious"]'));
-    app.document.querySelector('a[href="#suspicious"]').click();
     await waitFor(() => app.calls.includes('/suspicious'));
     await waitFor(() => app.document.querySelector('tbody tr'));
     assert.equal(app.intervals.size, 1, 'Tab changes must clean up the previous poller');
 });
 
-test('theme toggles and restores the saved preference', async (t) => {
+test('Alerts opens on Flagged events and both queues share the same framed navigation', async (t) => {
+    const app = mount(t, url => url === '/findings' ? { ok: true, json: async () => [] } : success(url));
+    const verifyQueue = (route) => {
+        const panel = app.document.querySelector('.panel.alerts-panel');
+        assert.equal(app.window.location.hash, route);
+        assert.equal(app.document.querySelector('.nav-btn[aria-current="page"]').textContent, 'Alerts');
+        const links = [...panel.querySelectorAll(':scope > .queue-tabs a')];
+        assert.deepEqual(links.map(link => link.textContent), ['Flagged events', 'Findings']);
+        assert.deepEqual(links.filter(link => link.hasAttribute('aria-current')).map(link => link.hash), [route]);
+        assert.equal(panel.querySelector('.panel'), null);
+        return links;
+    };
+    await waitFor(() => app.document.querySelector('.nav-links'));
+    app.click('Alerts');
+    await waitFor(() => app.document.querySelector('.alerts-panel .event-panel tbody tr'));
+    assert.ok(!app.calls.includes('/findings'));
+    verifyQueue('#suspicious')[1].click();
+    await waitFor(() => app.document.querySelector('.alerts-panel .empty'));
+    verifyQueue('#investigations')[0].click();
+    await waitFor(() => app.document.querySelector('.alerts-panel .timeline'));
+    verifyQueue('#suspicious');
+});
+
+test('dark mode is the default and an explicit theme survives a reload', async (t) => {
     const app = mount(t, success);
-    await waitFor(() => app.document.querySelector('.theme-toggle') && app.document.documentElement.dataset.theme === 'light');
-    app.click('Dark mode');
-    await waitFor(() => app.document.documentElement.dataset.theme === 'dark');
-    assert.equal(app.window.localStorage.getItem('security-dashboard-theme'), 'dark');
-    const restored = mount(t, success, 'dark');
-    await waitFor(() => restored.document.querySelector('.theme-toggle') && restored.document.documentElement.dataset.theme === 'dark');
-    restored.click('Light mode');
-    await waitFor(() => restored.document.documentElement.dataset.theme === 'light');
+    await waitFor(() => app.document.querySelector('.theme-toggle'));
+    assert.equal(app.document.documentElement.dataset.theme, 'dark');
+    app.click('Light mode');
+    await waitFor(() => app.document.documentElement.dataset.theme === 'light');
+    const saved = app.window.localStorage.getItem('security-dashboard-theme');
+    assert.equal(saved, 'light');
+    const restored = mount(t, success, saved);
+    await waitFor(() => restored.document.querySelector('.theme-toggle'));
+    assert.equal(restored.document.documentElement.dataset.theme, 'light');
+    restored.click('Dark mode');
+    await waitFor(() => restored.document.documentElement.dataset.theme === 'dark');
+    assert.equal(restored.window.localStorage.getItem('security-dashboard-theme'), 'dark');
 });
 
 test('search, inspection, exact IP drilldown, and clearing filters work', async (t) => {
@@ -228,10 +253,9 @@ test('failed requests do not show an all-clear and manual refresh recovers', asy
     await waitFor(() => app.document.querySelector('.error-banner'));
     assert.equal(app.document.querySelector('.empty'), null);
     app.click('Alerts');
-    await waitFor(() => app.document.querySelector('a[href="#suspicious"]'));
-    app.document.querySelector('a[href="#suspicious"]').click();
     await waitFor(() => app.document.querySelector('.error-banner')?.textContent.includes('suspicious'));
     assert.equal(app.document.querySelector('.all-clear'), null);
+    assert.ok(app.document.querySelector('.panel.alerts-panel .error-banner'));
     failing = false;
     app.click('Refresh');
     await waitFor(() => app.document.querySelector('tbody tr'));
@@ -244,8 +268,6 @@ test('an empty successful response shows one styled all-clear message', async (t
     }));
     await waitFor(() => app.document.querySelector('.empty'));
     app.click('Alerts');
-    await waitFor(() => app.document.querySelector('a[href="#suspicious"]'));
-    app.document.querySelector('a[href="#suspicious"]').click();
     await waitFor(() => app.document.querySelector('.all-clear'));
     assert.equal(app.document.querySelectorAll('.empty').length, 1);
 });
@@ -295,7 +317,8 @@ test('finding review creates a case and persists notes, assignment, resolution, 
     const app = mount(t, respond);
     await waitFor(() => app.document.querySelector('.nav-links'));
     app.click('Alerts');
-    await waitFor(() => app.document.querySelector('.queue-tabs'));
+    await waitFor(() => app.document.querySelector('.alerts-panel .event-panel'));
+    app.document.querySelector('.queue-tabs a[href="#investigations"]').click();
     await waitFor(() => [...app.document.querySelectorAll('button')].some(button => button.textContent === 'Review finding'));
     app.click('Review finding');
     await waitFor(() => app.document.querySelector('.evidence-summary'));

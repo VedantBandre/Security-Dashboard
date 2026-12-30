@@ -152,7 +152,7 @@ Filtering, charts, and paging currently run in the browser over the API's full e
 
 ### Suspicious: triage flagged activity
 
-Open **Alerts → Flagged events** to focus on flagged events. The timeline shows up to eight sources from the latest 200 flagged events with timestamps. Select a lane to filter the table by source IP. The table and CSV export cover the full filtered result.
+Open **Alerts** to see **Flagged events** first. Switch to **Findings** to review the rules behind them. The timeline shows up to eight sources from the latest 200 flagged events with timestamps. Select a lane to filter the table by source IP. The table and CSV export cover the full filtered result.
 
 ![Suspicious activity workspace with flagged login events](docs/screenshots/suspicious.png)
 
@@ -204,7 +204,7 @@ python backend/manage.py changepassword <username>
 
 ### Light and dark mode
 
-Use **Dark mode** or **Light mode** at the top right, including on the sign-in screen. The preference is saved in this browser's local storage.
+The dashboard opens in dark mode on your first visit. Use the theme button at the top right of any screen, including sign-in, to switch modes. Your browser remembers your choice.
 
 ![Events workspace in dark mode](docs/screenshots/events-dark.png)
 

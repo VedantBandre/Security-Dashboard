@@ -11,7 +11,8 @@ The documentation database is not part of the repository.
 
 | Image | Screen |
 | --- | --- |
-| `sign-in.png` | Sign-in form |
+| `sign-in.png` | Sign-in form in the default dark theme |
+| `sign-in-light.png` | Sign-in form in light mode |
 | `events.png` | Events overview and explorer, light mode |
 | `event-details.png` | Event inspection and raw record |
 | `suspicious.png` | Flagged activity |
@@ -22,7 +23,7 @@ The documentation database is not part of the repository.
 | `resolution.png` | Resolved case with a recorded decision |
 | `accounts.png` | Account administration and access history |
 | `account-view.png` | Account activity and related cases by IP |
-| `case-mobile.png` | Investigation on a phone |
+| `case-mobile.png` | Highlighted event in the case evidence on a phone |
 | `portfolio-walkthrough.jpg` | Demo guide |
 | `events-dark.png` | Events overview and explorer, dark mode |
 

@@ -134,7 +134,7 @@ export default function LoginPage() {
               </div>
               <button
                 type="submit"
-                className={demo?.available ? 'btn' : 'btn btn-primary'}
+                className={demo?.available ? 'btn btn-sign-in' : 'btn btn-primary'}
                 disabled={Boolean(sessionError)}
               >
                 {busy === 'login' ? 'Signing in…' : 'Sign in'}
