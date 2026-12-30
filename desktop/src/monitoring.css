@@ -1,0 +1,58 @@
+.monitor-sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 0 clamp(14px, 2.5vw, 22px) 20px;
+}
+.monitor-source {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  padding: 18px;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.monitor-source form, .flow-summary { display: grid; gap: 12px; }
+.monitor-source h3 { font-size: 16px; }
+.monitor-source p { font-size: 14px; line-height: 1.5; }
+.monitor-state { padding: 3px 10px; border-radius: 12px; color: var(--muted); background: var(--surface-soft); font-size: 13px; }
+.monitor-state[data-on=true], .flow-lead { color: var(--accent); background: var(--accent-soft); }
+.monitor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.monitor-source .form-field { margin: 0; min-width: 0; }
+.monitor-check { display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
+.monitor-check input { width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0; }
+.monitor-source .local-import-counts { grid-template-columns: repeat(4, minmax(0,1fr)); margin: 0; }
+.monitor-source .local-import-counts > div { padding: 6px; }
+.monitor-source .local-import-counts dt { text-transform: capitalize; }
+.flow-list { list-style: none; padding: 0; margin: 14px 0 0; }
+.flow-detail { border-top: 1px solid var(--border); padding-block: 12px; }
+.flow-detail summary {
+  display: grid;
+  grid-template-columns: minmax(18ch, 1fr) minmax(22ch, 1.45fr) 5ch 15ch;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.flow-detail summary span, .flow-summary, .flow-timeline { overflow-wrap: anywhere; min-width: 0; }
+.flow-detail summary::-webkit-details-marker { display: none; }
+.flow-detail summary > span:first-child::before { content: '▸'; color: var(--accent); margin-right: 8px; }
+.flow-detail[open] summary > span:first-child::before { content: '▾'; }
+.flow-detail summary > span:last-child { padding: 4px; text-align: center; border-radius: 6px; }
+.flow-summary { align-items: start; gap: 6px; font-size: 14px; margin-block: 12px; }
+.flow-detail .flow-summary { padding: 14px; border-radius: 6px; background: var(--surface-soft); }
+@media (max-width: 970px) {
+  .monitor-source { padding: 14px; }
+  .monitor-source .local-import-counts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .flow-detail summary { grid-template-columns: minmax(0,1fr) minmax(0,1.3fr) 5ch 15ch; }
+}
+@media (max-width: 800px) {
+  .monitor-sources { grid-template-columns: minmax(0,1fr); }
+  .flow-detail summary { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.monitor-retention { padding: 14px 22px; border-top: 1px solid var(--border); font-size: 13px; }
+.monitor-help summary { color: var(--accent); cursor: pointer; font-size: 14px; }
+.monitor-help p { margin-top: 8px; color: var(--muted); }
+.monitor-source .form-field input::placeholder { color: var(--muted); opacity: .8; }

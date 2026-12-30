@@ -1,6 +1,8 @@
 # Security Dashboard for Fedora
 
-**Decision proposal · 30 December 2026 · Fedora 44 KDE Plasma, x86_64 · planning only**
+**Desktop roadmap · 30 December 2026 · Fedora 44 KDE Plasma, x86_64**
+
+Steps 1–5 are implemented on the desktop branch. [Try the synthetic Inventory investigation and monitoring workflow](../desktop/README.md#reproduce-the-inventory-investigation). The current build supports opt-in structured user-service events and saved Zeek logs. Capture preview and the signed release gate remain open. Retention is manual with separate record limits. Automatic expiry and the storage budget below are proposals.
 
 Build an **offline investigation workbench for one Linux user**. Start with one action an analyst can finish in a minute. Open a file of sign-in events, see why one group triggered an alert, open a case and record a decision. Close the app, reopen it offline and find the same evidence.
 

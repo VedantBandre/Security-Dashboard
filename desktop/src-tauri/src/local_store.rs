@@ -1,5 +1,7 @@
+pub(crate) mod flows;
 mod investigations;
 mod migration;
+pub(crate) mod monitor;
 mod privacy;
 
 use std::cell::Cell;
@@ -20,7 +22,7 @@ const MAX_EVENTS: i64 = 250_000;
 const MAX_CASES: i64 = 1_000;
 const MAX_NOTES_PER_CASE: i64 = 200;
 const EVENT_PAGE_SIZE: usize = 100;
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 const DATABASE_ERROR: &str = "The local workspace could not complete the database operation.";
 
 const SCHEMA: &str = "
@@ -100,20 +102,39 @@ FROM findings f LEFT JOIN cases c ON c.finding_id = f.id";
 
 pub struct Store {
     connection: Connection,
-    deletion_preview: Cell<Option<(Option<i64>, i64)>>,
+    deletion_preview: Cell<Option<(privacy::Target, i64)>>,
+    monitoring: monitor::Monitoring,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Read {
-    Events { query: String, before: Option<i64> },
+    Events {
+        query: String,
+        before: Option<i64>,
+    },
     Findings,
     Cases,
-    Case { id: i64 },
+    Case {
+        id: i64,
+    },
     Sources,
-    Source { id: i64 },
-    Compare { before_id: i64, after_id: i64 },
-    Deletion { id: Option<i64> },
+    Source {
+        id: i64,
+    },
+    Compare {
+        before_id: i64,
+        after_id: i64,
+    },
+    Flows {
+        case_id: Option<i64>,
+        before: Option<i64>,
+    },
+    Monitoring,
+    JournalDeletion,
+    Deletion {
+        id: Option<i64>,
+    },
 }
 
 #[derive(Deserialize)]
@@ -134,6 +155,15 @@ pub enum Change {
         id: i64,
         revision: i64,
         text: String,
+    },
+    DeleteJournal {
+        revision: i64,
+    },
+    AttachFlow {
+        id: i64,
+        revision: i64,
+        flow_id: i64,
+        note: String,
     },
     AttachReport {
         id: i64,
@@ -251,7 +281,9 @@ impl Store {
         connection.execute_batch("PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY; PRAGMA trusted_schema = OFF; PRAGMA secure_delete = ON;")
             .map_err(database_error)?;
         migration::prepare(&mut connection, path)?;
+        connection.execute_batch("CREATE TEMP TABLE journal_position (id INTEGER PRIMARY KEY CHECK(id=1), cursor TEXT)").map_err(database_error)?;
         Ok(Self {
+            monitoring: monitor::Monitoring::default(),
             connection,
             deletion_preview: Cell::new(None),
         })
@@ -284,13 +316,19 @@ impl Store {
     }
 
     pub fn commit(&mut self, parsed: &ParsedImport) -> Result<Value, String> {
-        if parsed.events.is_empty() {
-            return value(ImportSummary::new(parsed));
-        }
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(database_error)?;
+        let summary = Self::insert_events(&tx, parsed)?;
+        tx.commit().map_err(database_error)?;
+        value(summary)
+    }
+
+    fn insert_events(tx: &Transaction<'_>, parsed: &ParsedImport) -> Result<ImportSummary, String> {
+        if parsed.events.is_empty() {
+            return Ok(ImportSummary::new(parsed));
+        }
         let (count, last_existing_id) = tx
             .query_row(
                 "SELECT count(*), coalesce(max(id), 0) FROM events",
@@ -338,19 +376,20 @@ impl Store {
             }
         }
         if summary.accepted == 0 {
-            return value(summary);
+            tx.execute("DELETE FROM imports WHERE id=?1", [import_id])
+                .map_err(database_error)?;
+            return Ok(summary);
         }
         for scope in affected {
-            evaluate_scope(&tx, scope, last_existing_id).map_err(database_error)?;
+            evaluate_scope(tx, scope, last_existing_id).map_err(database_error)?;
         }
         tx.execute(
             "UPDATE imports SET accepted = ?1, duplicate = ?2 WHERE id = ?3",
             params![summary.accepted as i64, summary.duplicate as i64, import_id],
         )
         .map_err(database_error)?;
-        investigations::next_revision(&tx)?;
-        tx.commit().map_err(database_error)?;
-        value(summary)
+        investigations::next_revision(tx)?;
+        Ok(summary)
     }
 
     pub fn read(&self, request: Read) -> Result<Value, String> {
@@ -370,7 +409,10 @@ impl Store {
                 before_id,
                 after_id,
             } => self.compare(before_id, after_id),
-            Read::Deletion { id } => self.preview_deletion(id),
+            Read::Flows { case_id, before } => self.flows(case_id, before),
+            Read::Deletion { id } => self.preview_deletion(id.into()),
+            Read::Monitoring => self.storage(),
+            Read::JournalDeletion => self.preview_deletion(privacy::Target::Journal),
         }
     }
 
@@ -414,13 +456,21 @@ impl Store {
                 action,
                 reason,
             } => self.decide(id, revision, action, &reason),
-            Change::Delete { id, revision } => self.delete(id, revision),
+            Change::AttachFlow {
+                id,
+                revision,
+                flow_id,
+                note,
+            } => self.attach_flow(id, revision, flow_id, &note),
+            Change::Delete { id, revision } => self.delete(id.into(), revision),
+            Change::DeleteJournal { revision } => self.delete(privacy::Target::Journal, revision),
         }
     }
 }
 
 #[derive(Serialize)]
 struct EventRow {
+    source: String,
     id: i64,
     actor: String,
     service: String,
@@ -432,6 +482,7 @@ struct EventRow {
 
 fn event_row(row: &Row<'_>) -> rusqlite::Result<EventRow> {
     Ok(EventRow {
+        source: row.get(7)?,
         id: row.get(0)?,
         actor: row.get(1)?,
         service: row.get(2)?,
@@ -537,7 +588,7 @@ impl Store {
             })
             .transpose()?;
         let mut events = self.connection.prepare_cached("
-            SELECT id, actor, service, src_ip, host, observed_at, success FROM events
+            SELECT id, actor, service, src_ip, host, observed_at, success, source FROM events
             WHERE (observed_ns, id) < (?2, ?3) AND (
                 ?1 = '' OR instr(lower(actor), lower(?1)) > 0 OR instr(lower(service), lower(?1)) > 0
                 OR instr(lower(src_ip), lower(?1)) > 0 OR instr(lower(host), lower(?1)) > 0
@@ -613,7 +664,7 @@ impl Store {
             .connection
             .prepare_cached(
                 "
-            SELECT e.id, e.actor, e.service, e.src_ip, e.host, e.observed_at, e.success
+            SELECT e.id, e.actor, e.service, e.src_ip, e.host, e.observed_at, e.success, e.source
             FROM finding_evidence link JOIN events e ON e.id = link.event_id
             WHERE link.finding_id = ?1 ORDER BY link.position
         ",

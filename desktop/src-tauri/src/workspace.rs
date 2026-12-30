@@ -22,7 +22,7 @@ struct Scope {
 enum Active {
     Practice(practice::Session),
     Local {
-        store: local_store::Store,
+        store: Box<local_store::Store>,
         preview: Preview,
     },
 }
@@ -41,6 +41,7 @@ enum Preview {
 enum Import {
     Events(local_import::ParsedImport),
     Evidence(Box<evidence::Evidence>),
+    Connections(crate::connections::Parsed, local_store::flows::Config),
 }
 
 #[derive(Deserialize)]
@@ -51,6 +52,12 @@ pub enum Choice {
 }
 
 impl Workspaces {
+    // A monitor poll must never cause us to lose a completed chooser result or
+    // reject a request to stop monitoring. Nonessential operations can retry.
+    fn wait(&self) -> Result<MutexGuard<'_, Scope>> {
+        self.0.lock().map_err(|_| "Restart the application.".into())
+    }
+
     fn lock(&self) -> Result<MutexGuard<'_, Scope>> {
         self.0.try_lock().map_err(|error| match error {
             TryLockError::WouldBlock => "A workspace operation is running. Please wait.".into(),
@@ -126,6 +133,7 @@ impl Scope {
         };
         let summary = match &parsed {
             Import::Events(data) => store.preview(data)?,
+            Import::Connections(data, config) => store.preview_flows(data, config)?,
             Import::Evidence(data) => store.preview_evidence(data)?,
         };
         *preview = Preview::Ready(parsed);
@@ -150,7 +158,7 @@ pub fn open_workspace(
                 .map_err(|_| "Cannot locate the private application data directory.")?
                 .join("local");
             Active::Local {
-                store: local_store::Store::open(&folder.join("workspace.sqlite3"))?,
+                store: Box::new(local_store::Store::open(&folder.join("workspace.sqlite3"))?),
                 preview: Preview::Idle,
             }
         }
@@ -160,7 +168,7 @@ pub fn open_workspace(
 
 #[tauri::command]
 pub fn close_workspace(state: State<'_, Workspaces>, epoch: u32) -> Result<()> {
-    let mut scope = state.lock()?;
+    let mut scope = state.wait()?;
     scope.active(epoch)?;
     scope.active = None;
     Ok(())
@@ -186,9 +194,12 @@ pub fn change_practice(
     Ok(scope.practice(epoch)?.change(epoch, request)?)
 }
 
-async fn pick_import(kind: Option<evidence::Kind>) -> Option<PathBuf> {
+async fn pick_import(kind: Option<evidence::Kind>, connections: bool) -> Option<PathBuf> {
     let dialog = rfd::AsyncFileDialog::new();
     let dialog = match kind {
+        None if connections => dialog
+            .set_title("Choose an authorized Zeek connection log")
+            .add_filter("Zeek JSON Lines", &["log", "jsonl", "ndjson"]),
         None => dialog
             .set_title("Choose one sign-in event file")
             .add_filter("JSON Lines", &["jsonl", "ndjson"]),
@@ -210,16 +221,27 @@ pub async fn preview_local_import(
     state: State<'_, Workspaces>,
     epoch: u32,
     kind: Option<evidence::Kind>,
+    connections: Option<local_store::flows::Config>,
 ) -> Result<Option<Value>> {
+    if let Some(config) = &connections {
+        if kind.is_some() {
+            return Err("Choose one type of import.".into());
+        }
+        config.validate()?;
+    }
     state.lock()?.begin_preview(epoch)?;
 
-    let result = if let Some(path) = pick_import(kind).await {
+    let result = if let Some(path) = pick_import(kind, connections.is_some()).await {
         // The picker can outlive its workspace. Recheck before opening the file.
         state.lock()?.ensure_choosing(epoch)?;
         let parsed = tauri::async_runtime::spawn_blocking(move || match kind {
             Some(kind) => local_import::parse_evidence(&path, kind)
                 .map(|data| Import::Evidence(Box::new(data))),
-            None => local_import::parse_selected(&path).map(Import::Events),
+            None => match connections {
+                Some(config) => local_import::parse_connections(&path)
+                    .map(|data| Import::Connections(data, config)),
+                None => local_import::parse_selected(&path).map(Import::Events),
+            },
         })
         .await;
         match parsed {
@@ -230,7 +252,7 @@ pub async fn preview_local_import(
         Ok(None)
     };
 
-    state.lock()?.finish_preview(epoch, result)
+    state.wait()?.finish_preview(epoch, result)
 }
 
 #[tauri::command]
@@ -256,6 +278,7 @@ pub async fn commit_local_import(state: State<'_, Workspaces>, epoch: u32) -> Re
         };
         let summary = match parsed {
             Import::Events(data) => store.commit(data)?,
+            Import::Connections(data, config) => store.commit_flows(data, config)?,
             Import::Evidence(data) => store.save_evidence(data)?,
         };
         *preview = Preview::Idle;
@@ -348,6 +371,36 @@ pub async fn save_local_export(
     })
     .await
     .map_err(|_| "Could not save the case export.".to_owned())?
+}
+
+#[tauri::command]
+pub async fn journal_action(
+    state: State<'_, Workspaces>,
+    epoch: u32,
+    action: local_store::monitor::Action,
+) -> Result<Value> {
+    let workspaces = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        // Keep the grant check, bounded read and commit serialized with revocation.
+        // Never queue a poll behind another operation or a pending preview.
+        let poll = matches!(action, local_store::monitor::Action::Poll { .. });
+        let mut scope = if poll {
+            match workspaces.0.try_lock() {
+                Ok(scope) => scope,
+                Err(TryLockError::WouldBlock) => return Ok(Value::Null),
+                Err(_) => return Err("Restart the application.".into()),
+            }
+        } else {
+            workspaces.wait()?
+        };
+        let (store, preview) = scope.local(epoch)?;
+        if poll && !matches!(preview, Preview::Idle) {
+            return Ok(Value::Null);
+        }
+        store.journal_action(action)
+    })
+    .await
+    .map_err(|_| "Could not update journal monitoring.".to_owned())?
 }
 
 #[tauri::command]

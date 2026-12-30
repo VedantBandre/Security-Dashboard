@@ -6,10 +6,10 @@ static DIRECTORY_ID: AtomicU64 = AtomicU64::new(0);
 const BASE: i64 = 1_800_000_000_000_000_000;
 const SECOND: i64 = 1_000_000_000;
 
-struct TestDirectory(PathBuf);
+pub(super) struct TestDirectory(PathBuf);
 
 impl TestDirectory {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self(std::env::temp_dir().join(format!(
             "security-dashboard-store-{}-{}",
             std::process::id(),
@@ -17,7 +17,7 @@ impl TestDirectory {
         )))
     }
 
-    fn database(&self) -> PathBuf {
+    pub(super) fn database(&self) -> PathBuf {
         self.0.join("workspace.sqlite3")
     }
 }
@@ -295,7 +295,7 @@ fn failed_rule_write_rolls_back_events_and_preserves_a_replayable_input() {
     assert_eq!(store.commit(&input).unwrap()["accepted"], 6);
 }
 
-fn inventory(store: &mut Store) -> (i64, i64) {
+pub(super) fn inventory(store: &mut Store) -> (i64, i64) {
     let events = crate::local_import::parse_example(include_bytes!(
         "../../../fixtures/inventory/sign-ins.jsonl"
     ));

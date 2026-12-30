@@ -14,6 +14,7 @@
     "allow-commit-local-import",
     "allow-preview-local-export",
     "allow-save-local-export",
+    "allow-journal-action",
     "allow-read-local",
     "allow-change-local"
   ]

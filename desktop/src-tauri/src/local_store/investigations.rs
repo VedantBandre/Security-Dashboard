@@ -256,7 +256,7 @@ impl Store {
         let inserted = tx
             .execute(
                 "INSERT INTO links (case_id,source_id,finding_index,after_id,note,created_at)
-             SELECT ?1,?2,?3,?4,?5,?6 WHERE (SELECT count(*) FROM links WHERE case_id = ?1) < ?7",
+             SELECT ?1,?2,?3,?4,?5,?6 WHERE (SELECT count(*) FROM links WHERE case_id = ?1) + (SELECT count(*) FROM flow_links WHERE case_id = ?1) < ?7",
                 params![
                     id,
                     source_id,
@@ -312,7 +312,63 @@ impl Store {
             item["created_at"] = json!(row.get::<_, String>(3).map_err(database_error)?);
             links.push(item);
         }
+        let mut flows = self.connection.prepare("SELECT id,author,created_at,note,summary FROM flow_links WHERE case_id=?1 ORDER BY id").map_err(database_error)?;
+        let mut rows = flows.query([id]).map_err(database_error)?;
+        while let Some(row) = rows.next().map_err(database_error)? {
+            let summary: String = row.get(4).map_err(database_error)?;
+            links.push(
+                json!({"kind":"flow","id":row.get::<_,i64>(0).map_err(database_error)?,
+                "author":row.get::<_,String>(1).map_err(database_error)?,
+                "created_at":row.get::<_,String>(2).map_err(database_error)?,
+                "note":row.get::<_,String>(3).map_err(database_error)?,
+                "flow":serde_json::from_str::<Value>(&summary).map_err(|_|DATABASE_ERROR)?}),
+            );
+        }
         Ok(links)
+    }
+
+    pub(super) fn attach_flow(
+        &mut self,
+        id: i64,
+        revision: i64,
+        flow_id: i64,
+        note: &str,
+    ) -> Result<Value, String> {
+        let note = checked_text(
+            note,
+            2000,
+            "Enter an evidence note between 1 and 2,000 characters.",
+        )?;
+        let tx = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(database_error)?;
+        if tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM flow_links WHERE case_id=?1 AND flow_id=?2)",
+                params![id, flow_id],
+                |row| row.get::<_, bool>(0),
+            )
+            .map_err(database_error)?
+        {
+            return Ok(json!({"duplicate":true}));
+        }
+        revise_case(&tx, id, revision, "investigating", "investigating")?;
+        // Freeze the matched fields and rule version from the database, never from the webview.
+        let summary = flows::link_summary(&tx, id, flow_id)?;
+        let inserted = tx
+            .execute(
+                "INSERT INTO flow_links (case_id,flow_id,summary,created_at,note)
+            SELECT ?1,?2,?3,?4,?5 WHERE (SELECT count(*) FROM links WHERE case_id=?1) +
+                (SELECT count(*) FROM flow_links WHERE case_id=?1) < ?6",
+                params![id, flow_id, summary.to_string(), now()?, note, MAX_LINKS],
+            )
+            .map_err(database_error)?;
+        if inserted == 0 {
+            return Err("This case has reached its evidence link limit.".into());
+        }
+        tx.commit().map_err(database_error)?;
+        Ok(json!({"duplicate":false}))
     }
 
     pub(super) fn decide(
