@@ -28,7 +28,6 @@
   clip-path: polygon(0 100%, 100% 10%, 100% 56%, 33% 100%);
 }
 .login-intro .nav-brand { position: absolute; top: 6%; left: 9%; font-size: clamp(18px, 1.65vw, 26px); }
-.login-intro .nav-brand svg { color: var(--accent); }
 .intro-content { width: min(100%, 670px); margin-inline: auto; padding-bottom: 5vh; }
 .login-intro h1 {
   font-size: clamp(26px, 3.48vw, 58px);
