@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSession } from '../auth/SessionContext';
 import EventTable from './EventTable';
 import EventDetails from './EventDetails';
 import Icon from './Icon';
@@ -6,6 +7,7 @@ import { filterEvents, eventsCsv } from '../utils/events';
 
 const PAGE_SIZE = 25;
 export default function EventWorkspace({ events, loading, suspiciousOnly = false, end, account, eventId }) {
+  const { demo } = useSession();
   const [query, setQuery] = useState('');
   const [result, setResult] = useState('all');
   const [detection, setDetection] = useState('all');
@@ -46,13 +48,15 @@ export default function EventWorkspace({ events, loading, suspiciousOnly = false
           <p>
             {suspiciousOnly
               ? 'Inspect the evidence behind suspicious source activity.'
+              : demo?.offline
+              ? 'Search and inspect synthetic authentication activity.'
               : 'Search, inspect, and export authentication activity.'}
           </p>
         </div>
-        <button className="btn" disabled={loading || !filtered.length} onClick={exportCsv}>
+        {!demo?.offline && <button className="btn" disabled={loading || !filtered.length} onClick={exportCsv}>
           <Icon name="download" size={16} />
           Export CSV
-        </button>
+        </button>}
       </div>
       <div className="filter-bar">
         <label className="search-field">
