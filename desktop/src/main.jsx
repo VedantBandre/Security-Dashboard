@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { invoke } from '@tauri-apps/api/core'
 import { SessionContext } from '@shared/auth/SessionContext'
 import Brand from '@shared/components/Brand'
 import Icon from '@shared/components/Icon'
@@ -8,6 +9,8 @@ import InvestigationsPage from '@shared/pages/InvestigationsPage'
 import Dashboard from '@shared/pages/Dashboard'
 import SuspiciousPage from '@shared/pages/SuspiciousPage'
 import Sources from './Sources'
+import LocalWorkspace from './LocalWorkspace'
+import { bindPractice } from './api'
 import '@shared/App.css'
 import '@shared/Shell.css'
 import './desktop.css'
@@ -25,7 +28,7 @@ const sections = [
   ['firewall-policies', 'Firewall policies', 'shield'],
 ]
 
-function PracticeGuide() {
+function PracticeGuide({ onReset, busy }) {
   const guide = useRef(null)
   const reset = useRef(null)
   return <>
@@ -58,20 +61,14 @@ function PracticeGuide() {
       <p>Your practice cases, notes and evidence links will be discarded. The original seven cases will return.</p>
       <div className="reset-actions">
         <button className="btn" onClick={() => reset.current.close()}>Cancel</button>
-        <button className="btn btn-primary" onClick={() => {
-          history.replaceState(null, '', location.pathname)
-          location.reload()
-        }}>Restore demo</button>
+        <button className="btn btn-primary" onClick={onReset} disabled={busy}>Restore demo</button>
       </div>
     </dialog>
   </>
 }
 
-function Desktop() {
-  const [theme, setTheme] = useState('dark')
-  const [expanded, setExpanded] = useState(false)
+function PracticeDesktop({ controls, onReset, busy, error }) {
   const [hash, setHash] = useState(location.hash)
-  useLayoutEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
   useEffect(() => {
     const changed = () => {
       setHash(location.hash)
@@ -86,8 +83,6 @@ function Desktop() {
   const caseId = Number(path.match(/^investigations\/(\d+)$/)?.[1]) || null
   const page = caseId || !path ? 'cases' : path
   const active = page === 'investigations' ? 'suspicious' : page
-  const next = theme === 'dark' ? 'light' : 'dark'
-
   let content
   if (page === 'cases' || page === 'investigations') {
     content = <InvestigationsPage inbox={page === 'cases'} caseId={caseId} isDemo
@@ -101,30 +96,109 @@ function Desktop() {
   }
 
   return <SessionContext.Provider value={session}>
-    <div className={expanded ? 'app expanded' : 'app'}>
+    <div className="app">
       <header className="topbar">
-        <button className="glyph nav-toggle" aria-label="Toggle navigation" aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}><Icon name="menu" size={22}/></button>
         <Brand/>
         <WorkspaceSearch/>
         <div className="session-actions">
-          <PracticeGuide/>
-          <button className="glyph theme-toggle" title={'Switch to ' + next + ' mode'}
-            aria-label={'Switch to ' + next + ' mode'} onClick={() => setTheme(next)}>
-            <Icon name={theme === 'dark' ? 'moon' : 'sun'} size={21}/>
-          </button>
+          <PracticeGuide onReset={onReset} busy={busy}/>
+          {controls}
         </div>
       </header>
       <nav className="nav-links" aria-label="Main navigation">
         {sections.map(([route, label, icon]) => <button key={route} className="nav-btn"
           aria-current={active === route ? 'page' : undefined}
-          onClick={() => { location.hash = route; setExpanded(false) }}>
+          onClick={() => { location.hash = route }}>
           <Icon name={icon} size={21}/>{label}
         </button>)}
       </nav>
-      <main className={page === 'cases' ? 'inbox-main' : 'main'}>{content}</main>
+      <main className={page === 'cases' ? 'inbox-main' : 'main'}>
+        {error && <p className="error-banner" role="alert">{error}</p>}
+        {content}
+      </main>
     </div>
   </SessionContext.Provider>
+}
+
+function WorkspacePicker({ open, busy }) {
+  return <section className="workspace-picker" aria-labelledby="workspace-title">
+    <h1 id="workspace-title">Choose a workspace</h1>
+    <div className="workspace-options">
+      <button className="panel workspace-option" disabled={busy} onClick={() => open('practice')}>
+        <Icon name="grid" size={24}/>
+        <strong>Try E Corp offline</strong>
+        <span>Explore synthetic security cases. Practice changes disappear when you leave.</span>
+      </button>
+      <button className="panel workspace-option" disabled={busy} onClick={() => open('local')}>
+        <Icon name="folder" size={24}/>
+        <strong>This computer</strong>
+        <span>Import a file you select. Your cases and notes are stored on this computer.</span>
+      </button>
+    </div>
+  </section>
+}
+
+function Desktop() {
+  const [theme, setTheme] = useState('dark')
+  const [workspace, setWorkspace] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const switching = useRef(false)
+  const next = theme === 'dark' ? 'light' : 'dark'
+
+  useLayoutEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+
+  async function switchWorkspace(choice) {
+    if (switching.current) return
+    switching.current = true
+    setBusy(true)
+    setError(null)
+    try {
+      if (choice) {
+        const epoch = await invoke('open_workspace', { choice })
+        bindPractice(choice === 'practice' ? epoch : null)
+        history.replaceState(null, '', location.pathname)
+        setWorkspace({ mode: choice, epoch })
+      } else {
+        await invoke('close_workspace', { epoch: workspace.epoch })
+        bindPractice(null)
+        history.replaceState(null, '', location.pathname)
+        setWorkspace(null)
+      }
+    } catch (reason) {
+      setError(typeof reason === 'string' ? reason : 'Could not switch workspaces.')
+    } finally {
+      switching.current = false
+      setBusy(false)
+    }
+  }
+
+  const controls = <>
+    {workspace && <button className="glyph" aria-label="Switch workspace" title="Switch workspace"
+      disabled={busy} onClick={() => switchWorkspace(null)}><Icon name="grid" size={21}/></button>}
+    <button className="glyph theme-toggle" title={'Switch to ' + next + ' mode'}
+      aria-label={'Switch to ' + next + ' mode'} onClick={() => setTheme(next)}>
+      <Icon name={theme === 'dark' ? 'moon' : 'sun'} size={21}/>
+    </button>
+  </>
+
+  if (workspace?.mode === 'practice') {
+    return <PracticeDesktop key={workspace.epoch} controls={controls} error={error} busy={busy}
+      onReset={() => switchWorkspace('practice')}/>
+  }
+
+  return <div className="app workspace-shell">
+    <header className="topbar">
+      <Brand/>
+      <div className="session-actions">{controls}</div>
+    </header>
+    <main className="main">
+      {error && <p className="error-banner" role="alert">{error}</p>}
+      {workspace
+        ? <LocalWorkspace key={workspace.epoch} epoch={workspace.epoch}/>
+        : <WorkspacePicker open={switchWorkspace} busy={busy}/>}
+    </main>
+  </div>
 }
 
 createRoot(document.getElementById('root')).render(<Desktop/>)

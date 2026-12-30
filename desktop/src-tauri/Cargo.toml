@@ -1,7 +1,7 @@
 [package]
 name = "security-dashboard"
 version = "0.1.0"
-description = "Offline E Corp investigation practice for Fedora"
+description = "Offline security event investigation for Fedora"
 edition = "2021"
 publish = false
 
@@ -12,7 +12,10 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-time = { version = "0.3", features = ["formatting"] }
+time = { version = "0.3", features = ["formatting", "parsing"] }
+libc = "0.2"
+rfd = "0.18"
+rusqlite = { version = "0.44", default-features = false, features = ["bundled", "cache"] }
 
 [features]
 default = ["custom-protocol"]

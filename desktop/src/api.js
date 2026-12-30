@@ -1,11 +1,17 @@
 import { invoke } from '@tauri-apps/api/core'
 
-// Bound to this document. Reset opens a fresh document and expires old commands.
-const session = invoke('reset_practice')
+// The shell binds the practice adapter only after Rust opens that workspace.
+let practiceEpoch = null
+
+export function bindPractice(epoch) {
+  practiceEpoch = epoch
+}
 
 async function send(command, request) {
+  const epoch = practiceEpoch
+  if (epoch === null) throw new Error('Open the practice workspace first.')
   try {
-    return await invoke(command, { epoch: await session, request })
+    return await invoke(command, { epoch, request })
   } catch (reason) {
     throw new Error(typeof reason === 'string' ? reason : 'Could not open the offline workspace.')
   }

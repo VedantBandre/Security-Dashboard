@@ -415,6 +415,19 @@ impl Practice {
 }
 
 impl Session {
+    pub(crate) fn new(epoch: u32) -> Result<Self> {
+        Ok(Self(Mutex::new(Some(Practice::new(epoch)?))))
+    }
+
+    pub(crate) fn read(&self, epoch: u32, op: Read) -> Result<Value> {
+        self.access(epoch, |data| data.read(op))
+    }
+
+    pub(crate) fn change(&self, epoch: u32, op: Change) -> Result<Value> {
+        self.access(epoch, |data| data.change(op))
+    }
+
+    #[cfg(test)]
     fn reset(&self) -> Result<u32> {
         let mut state = self.0.lock().map_err(|_| "Restart the application.")?;
         let epoch = state.as_ref().map_or(1, |p| p.epoch + 1);
@@ -430,23 +443,6 @@ impl Session {
             .ok_or("Practice session expired.")?;
         op(current)
     }
-}
-
-#[tauri::command]
-pub fn reset_practice(state: tauri::State<'_, Session>) -> Result<u32> {
-    state.reset()
-}
-#[tauri::command]
-pub fn read_practice(state: tauri::State<'_, Session>, epoch: u32, request: Read) -> Result<Value> {
-    state.access(epoch, |data| data.read(request))
-}
-#[tauri::command]
-pub fn change_practice(
-    state: tauri::State<'_, Session>,
-    epoch: u32,
-    request: Change,
-) -> Result<Value> {
-    state.access(epoch, |data| data.change(request))
 }
 
 #[cfg(test)]

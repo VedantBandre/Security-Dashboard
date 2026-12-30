@@ -14,3 +14,23 @@
   .app .nav-brand { font-size: 16px; }
   .app .global-search { width: min(30vw, 320px); }
 }
+
+.workspace-shell { grid-template-columns: minmax(0, 1fr); }
+.workspace-shell .topbar .session-actions { margin-inline-start: auto; }
+.workspace-picker { max-width: 760px; margin: clamp(32px, 10vh, 105px) auto; }
+.workspace-picker h1 { margin-bottom: 20px; }
+.workspace-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.workspace-option {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 10px;
+  min-height: 142px;
+  padding: 20px;
+  text-align: start;
+  color: var(--text);
+}
+.workspace-option:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-soft); }
+.workspace-option svg { color: var(--accent); }
+.workspace-option strong { font-size: 17px; }
+.workspace-option span { color: var(--muted); }

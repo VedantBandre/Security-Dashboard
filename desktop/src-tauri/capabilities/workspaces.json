@@ -1,0 +1,18 @@
+{
+  "identifier": "workspaces",
+  "description": "The main window can open the two local workspaces and call their scoped operations.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-open-workspace",
+    "allow-close-workspace",
+    "allow-read-practice",
+    "allow-change-practice",
+    "allow-preview-local-import",
+    "allow-cancel-local-import",
+    "allow-commit-local-import",
+    "allow-read-local",
+    "allow-change-local"
+  ]
+}
