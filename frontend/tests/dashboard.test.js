@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { build } from 'vite';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { eventsCsv, eventTime, filterEvents } from '../src/utils/events.js';
 
@@ -23,7 +24,7 @@ async function waitFor(check) {
     assert.fail('Timed out waiting for the dashboard');
 }
 
-function mount(t, respond, savedTheme, hash = '', defaultSession = true) {
+function mount(t, respond, savedTheme, hash = '', defaultSession = true, entryCode = bundle) {
     const errors = [];
     const console = new VirtualConsole();
     console.on('jsdomError', (error) => errors.push(error));
@@ -53,7 +54,7 @@ function mount(t, respond, savedTheme, hash = '', defaultSession = true) {
         dom.window.close();
         assert.deepEqual(errors, [], 'The application must not raise runtime errors');
     });
-    dom.window.eval(bundle);
+    dom.window.eval(entryCode);
     const document = dom.window.document;
     const click = (text) => {
         const button = [...document.querySelectorAll('button')].find((item) => item.textContent === text);
@@ -619,6 +620,140 @@ test('analysts can attach findings and review the linked firewall diff from a ca
     await waitFor(() => app.document.body.textContent.includes('Rule order changed'));
     assert.equal(attachments.length, 2);
 });
+
+const loginUser = { id: 1, username: 'analyst-a', display_name: 'Analyst A', role: 'analyst' };
+const authReply = (data, status = 200) => ({ ok: status === 200, status, json: async () => data });
+const anonymous = token => authReply({ user: null, csrf_token: token, demo: { available: true } });
+const signedIn = () => authReply({ user: loginUser, csrf_token: 'rotated' });
+const staleCsrf = () => authReply({ detail: 'Security check failed.', code: 'csrf_failed' }, 403);
+
+function submitLogin(app) {
+    app.document.querySelector('[name="username"]').value = loginUser.username;
+    app.document.querySelector('[name="password"]').value = 'test-password';
+    app.document.querySelector('button[type="submit"]').click();
+}
+
+test('development StrictMode starts a single session and signs in on the first submit', async t => {
+    // The production bundle does not replay mounting effects.
+    const { output } = await build({
+        configFile: false, envDir: false, logLevel: 'silent',
+        define: { 'process.env.NODE_ENV': '"development"' },
+        build: { write: false, minify: false },
+    });
+    const devBundle = output.find(file => file.isEntry).code;
+    const tokens = [];
+    const app = mount(t, (url, options) => {
+        if (url === '/auth/session') return anonymous('first');
+        if (url === '/auth/login') {
+            tokens.push(options.headers['X-CSRFToken']);
+            return signedIn();
+        }
+        return success(url);
+    }, null, '', false, devBundle);
+    await waitFor(() => app.document.querySelector('input[name=password]:enabled'));
+    assert.deepEqual(app.calls, ['/auth/session']);
+    submitLogin(app);
+    await waitFor(() => app.document.querySelector('tbody tr'));
+    assert.deepEqual(tokens, ['first']);
+});
+
+test('sign-in waits for a pending focus refresh and ignores focus until token rotation finishes', async t => {
+    const refresh = Promise.withResolvers();
+    const login = Promise.withResolvers();
+    const tokens = [];
+    let reads = 0;
+    const app = mount(t, (url, options) => {
+        if (url === '/auth/session') return ++reads === 1 ? anonymous('first') : refresh.promise;
+        if (url === '/auth/login') {
+            tokens.push(options.headers['X-CSRFToken']);
+            return login.promise;
+        }
+        return success(url);
+    }, null, '', false);
+    await waitFor(() => app.document.querySelector('[name=password]'));
+    const focus = () => app.window.dispatchEvent(new app.window.Event('focus'));
+    focus();
+    focus();
+    submitLogin(app);
+    assert.deepEqual(app.calls, ['/auth/session', '/auth/session']);
+    refresh.resolve(anonymous('fresh'));
+    await waitFor(() => tokens.length);
+    focus();
+    login.resolve(signedIn());
+    await waitFor(() => app.document.querySelector('tbody tr'));
+    assert.equal(reads, 2);
+    assert.deepEqual(tokens, ['fresh']);
+});
+
+test('expiration during a focus refresh requires a new session read', async t => {
+    let reads = 0;
+    const stale = Promise.withResolvers();
+    const app = mount(t, url => {
+        if (url !== '/auth/session') return success(url);
+        reads++;
+        if (reads === 1) return signedIn();
+        if (reads === 2) return stale.promise;
+        return anonymous('after-expiry');
+    }, null, '', false);
+    await waitFor(() => app.document.querySelector('tbody tr'));
+    app.window.dispatchEvent(new app.window.Event('focus'));
+    app.window.dispatchEvent(new app.window.Event('session-expired'));
+    assert.equal(reads, 2, 'The older response must finish before fetching new cookies');
+    stale.resolve(signedIn());
+    await waitFor(() => reads === 3 && app.document.querySelector('input[name=password]:enabled'));
+    assert.equal(app.document.querySelector('tbody'), null);
+    assert.equal(app.calls.filter(path => path === '/events').length, 1);
+});
+
+for (const path of ['/auth/login', '/auth/demo-login']) {
+    test(path + ' refreshes a stale CSRF token once without a page reload', async t => {
+        const tokens = [];
+        const app = mount(t, (url, options) => {
+            if (url === '/auth/session') return anonymous(tokens.length ? 'fresh' : 'first');
+            if (url === path) {
+                tokens.push(options.headers['X-CSRFToken']);
+                return tokens.length === 1 ? staleCsrf() : signedIn();
+            }
+            return success(url);
+        }, null, '', false);
+        await waitFor(() => app.document.querySelector('.demo-entry'));
+        if (path === '/auth/login') submitLogin(app);
+        else app.click('Explore demo');
+        await waitFor(() => app.document.querySelector('tbody tr'));
+        assert.deepEqual(tokens, ['first', 'fresh']);
+        assert.deepEqual(app.calls.slice(0, 4), ['/auth/session', path, '/auth/session', path]);
+    });
+}
+
+test('a session established in another tab prevents repeating the rejected sign-in', async t => {
+    let reads = 0;
+    const app = mount(t, url => {
+        if (url === '/auth/session') return ++reads === 1 ? anonymous('first') : signedIn();
+        if (url === '/auth/demo-login') return staleCsrf();
+        return success(url);
+    }, null, '', false);
+    await waitFor(() => app.document.querySelector('.demo-entry'));
+    app.click('Explore demo');
+    await waitFor(() => app.document.querySelector('tbody tr'));
+    assert.equal(app.calls.filter(url => url === '/auth/demo-login').length, 1);
+});
+
+for (const [label, failure, attempts] of [
+    ['persistent CSRF rejection', staleCsrf(), 2],
+    ['invalid credentials', authReply({ detail: 'Incorrect credentials' }, 401), 1],
+    ['other forbidden response', authReply({ detail: 'Access denied' }, 403), 1],
+    ['rate limit', authReply({ detail: 'Try later' }, 429), 1],
+]) {
+    test('sign-in stops after ' + label, async t => {
+        const app = mount(t, url => url === '/auth/session' ? anonymous('token') : failure, null, '', false);
+        await waitFor(() => app.document.querySelector('[name=password]'));
+        submitLogin(app);
+        await waitFor(() => app.document.querySelector('[role=alert]'));
+        if (attempts === 2) assert.match(app.document.querySelector('[role=alert]').textContent, /cookies/i);
+        assert.deepEqual(app.calls, Array(attempts).fill(['/auth/session', '/auth/login']).flat());
+        assert.equal(app.document.querySelector('button[type="submit"]').disabled, false);
+    });
+}
 
 test('sign-in gates data, sends CSRF, and sign-out removes the workspace', async t => {
     let signedIn = false;

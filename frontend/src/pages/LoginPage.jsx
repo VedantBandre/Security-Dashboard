@@ -46,6 +46,11 @@ export default function LoginPage() {
   const demo = loading ? { available: true, organization: 'E Corp', interactive: true } : sessionDemo;
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  function showSignInError(error) {
+    setError(error.code === 'csrf_failed'
+      ? 'Could not verify sign-in. Allow cookies for this site and try again.'
+      : error.message);
+  }
   async function submit(event) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -54,7 +59,7 @@ export default function LoginPage() {
     try {
       await login({ username: data.get('username'), password: data.get('password') });
     } catch (error) {
-      setError(error.message);
+      showSignInError(error);
     } finally {
       setBusy(false);
     }
@@ -65,7 +70,7 @@ export default function LoginPage() {
     try {
       await loginDemo();
     } catch (error) {
-      setError(error.message);
+      showSignInError(error);
     } finally {
       setBusy(false);
     }
@@ -143,7 +148,7 @@ export default function LoginPage() {
             </fieldset>
           </form>
           {sessionError && (
-            <button className="text-btn" onClick={() => refreshSession(true)}>
+            <button className="text-btn" onClick={() => refreshSession('initial')}>
               Retry connection
             </button>
           )}
