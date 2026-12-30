@@ -7,6 +7,7 @@ import {
   fetchFirewallSnapshots, fetchScannerReport, fetchScannerReports,
 } from '../api';
 import FirewallDiff from './FirewallDiff';
+import QueueSelect from './QueueSelect';
 
 const SCANNER = 'scanner_finding';
 const FIREWALL = 'firewall_comparison';
@@ -61,26 +62,26 @@ function EvidenceForm({ caseId, type, onAttached, onCancel }) {
     {choices?.length === 0 && <p className="section-description">Import a source before attaching evidence.</p>}
     {Boolean(choices?.length) && <fieldset disabled={busy}>
       {type === SCANNER ? <>
-        <label className="form-field">Scanner report <select required value={reportId} onChange={event => {
+        <label className="form-field">Scanner report <QueueSelect required value={reportId} onChange={event => {
           setReportId(event.target.value); setReport(null); setError('');
         }}>
           <option value="">Choose a report</option>
           {choices.map(row => <option key={row.id} value={row.id}>{row.target} · {row.reported_at}</option>)}
-        </select></label>
-        {report && <label className="form-field">Finding <select name="finding_index" defaultValue="" required>
+        </QueueSelect></label>
+        {report && <label className="form-field">Finding <QueueSelect name="finding_index" defaultValue="" required>
           <option value="">Choose a finding</option>
           {report.findings.map((finding, index) => <option key={index} value={index}>{finding.severity} · {finding.message}</option>)}
-        </select></label>}
+        </QueueSelect></label>}
         {report?.findings.length === 0 && <p className="section-description">This report has no findings to attach.</p>}
       </> : <>
-        <label className="form-field">Before snapshot <select required value={beforeId} onChange={event => setBeforeId(event.target.value)}>
+        <label className="form-field">Before snapshot <QueueSelect required value={beforeId} onChange={event => setBeforeId(event.target.value)}>
           <option value="">Choose a snapshot</option>
           {choices.map(snapshot => <option key={snapshot.id} value={snapshot.id}>{snapshot.policy} / {snapshot.version}</option>)}
-        </select></label>
-        <label className="form-field">After snapshot <select key={beforeId} required name="after_id" defaultValue="" disabled={!afterChoices.length}>
+        </QueueSelect></label>
+        <label className="form-field">After snapshot <QueueSelect key={beforeId} required name="after_id" defaultValue="" disabled={!afterChoices.length}>
           <option value="">Choose another version of this policy</option>
           {afterChoices.map(snapshot => <option key={snapshot.id} value={snapshot.id}>{snapshot.policy} / {snapshot.version}</option>)}
-        </select></label>
+        </QueueSelect></label>
       </>}
       <label className="form-field">Context (optional)<textarea name="note" rows={2} maxLength={1000} /></label>
       <button className="btn btn-primary" disabled={!canAttach || busy}>Attach to case</button>
