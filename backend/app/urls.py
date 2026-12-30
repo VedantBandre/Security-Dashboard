@@ -10,7 +10,11 @@ from .accounts import (
     logout_view,
     session_view,
 )
-from .firewall_policies import FirewallComparisonView, FirewallSnapshotsView
+from .firewall_policies import (
+    FirewallComparisonView,
+    FirewallSnapshotsView,
+    FirewallSnapshotView,
+)
 from .investigation_evidence import InvestigationEvidenceView
 from .investigations import (
     FindingsView,
@@ -39,6 +43,7 @@ urlpatterns += [
     path('scanner-reports', ScannerReportsView.as_view(), name='scanner-reports'),
     path('scanner-reports/<int:pk>', ScannerReportView.as_view(), name='scanner-report'),
     path('firewall-snapshots', FirewallSnapshotsView.as_view(), name='firewall-snapshots'),
+    path('firewall-snapshots/<int:pk>', FirewallSnapshotView.as_view(), name='firewall-snapshot'),
     path('firewall-snapshots/compare', FirewallComparisonView.as_view(), name='firewall-comparison'),
 ]
 

@@ -39,6 +39,31 @@ class FirewallPolicyTests(TestCase):
     def compare(self, before, after):
         return self.client.get(f'{ENDPOINT}/compare', {'before': before, 'after': after})
 
+    def test_detail_returns_one_normalized_snapshot_for_analysts_and_admins(self):
+        before = self.import_snapshot(self.baseline)
+        self.import_snapshot(self.reviewed)
+        self.assertNotIn('rules', before)
+        self.assertNotIn('acls', before)
+        expected = {
+            **before, 'schema_version': 1, 'rules': self.baseline['rules'],
+            'acls': sorted(self.baseline['acls'], key=lambda acl: acl['name']),
+        }
+        path = f"{ENDPOINT}/{before['id']}"
+        for user in [self.analyst, self.admin]:
+            self.client.force_authenticate(user)
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), expected)
+            self.assertIn('no-store', response['Cache-Control'])
+            self.assertIn('private', response['Cache-Control'])
+        self.assertEqual(self.client.get(f'{ENDPOINT}/9999').status_code, 404)
+        for method in ['post', 'patch', 'put', 'delete']:
+            self.assertEqual(getattr(self.client, method)(path).status_code, 405)
+        for user in [self.viewer, None]:
+            self.client.force_authenticate(user)
+            self.assertEqual(self.client.get(path).status_code, 403)
+            self.assertEqual(self.client.get(f'{ENDPOINT}/9999').status_code, 403)
+
     def test_comparison_reports_rules_acl_membership_and_order(self):
         before = self.import_snapshot(self.baseline)
         after = self.import_snapshot(self.reviewed)

@@ -24,6 +24,27 @@ test('only known method, target and query combinations reach Django', async t =>
   assert.equal(net.mock.calls[0].arguments[0], render + '/firewall-snapshots/compare?before=1&after=2')
 })
 
+test('only numeric, read-only policy details reach the selected demo workspace', async t => {
+  const net = t.mock.method(globalThis, 'fetch', () => Response.json({ id: 21, schema_version: 1 }))
+  const path = '/firewall-snapshots/21'
+  for (const invalid of ['-1', '21.json', '21/extra', '21?workspace=other', '21%2Fextra', 'compare']) {
+    assert.equal((await request('/firewall-snapshots/' + invalid)).status, 404)
+  }
+  for (const method of ['POST', 'PATCH', 'DELETE']) {
+    assert.equal((await request(path, method, write)).status, 404)
+  }
+  assert.equal(net.mock.callCount(), 0)
+  const response = await request(path, 'GET', { 'x-demo-workspace': 'private' })
+  assert.equal(net.mock.callCount(), 1)
+  const [url, options] = net.mock.calls[0].arguments
+  assert.equal(url, render + path)
+  assert.equal(options.method, 'GET')
+  assert.equal(options.headers.get('x-demo-workspace'), 'private')
+  assert.deepEqual(await response.json(), { id: 21, schema_version: 1 })
+  assert.match(response.headers.get('cache-control'), /no-store/)
+  assert.equal(response.headers.get('vercel-cdn-cache-control'), 'no-store')
+})
+
 test('rejects foreign writes, missing origins and tokens, wrong formats and large imports', async t => {
   const net = t.mock.method(globalThis, 'fetch', () => Response.json({}))
   for (const headers of [{ ...write, origin: 'https://other.example' }, { ...write, origin: 'null' },

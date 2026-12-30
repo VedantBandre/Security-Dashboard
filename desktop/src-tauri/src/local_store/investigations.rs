@@ -136,6 +136,17 @@ impl Store {
         Ok(json!({"id":id, "duplicate":id.is_some(), "evidence":evidence}))
     }
 
+    // Editor drafts are inline v1 snapshots. File imports still use the
+    // isolated worker and a separate confirmation before reaching save_evidence.
+    pub(super) fn save_policy(&mut self, snapshot: &str) -> Result<Value, String> {
+        let kind = evidence::Kind::Policy;
+        if snapshot.len() > kind.byte_limit() {
+            return Err("The policy snapshot exceeds 64 KiB.".into());
+        }
+        let policy = evidence::parse(snapshot.as_bytes(), kind)?;
+        self.save_evidence(&policy)
+    }
+
     pub fn save_evidence(&mut self, evidence: &Evidence) -> Result<Value, String> {
         let tx = self
             .connection

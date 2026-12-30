@@ -50,7 +50,7 @@ def generate():
     cases = details("investigations")
     findings = details("findings")
     events = read("events")
-    snapshots = read("firewall-snapshots")
+    snapshots = details("firewall-snapshots")
     comparisons = [read(f"firewall-snapshots/compare?before={a['id']}&after={b['id']}")
                    for a in snapshots for b in snapshots if a["id"] != b["id"]]
     if (len(events), len(cases), len(findings), len(comparisons)) != (676, 7, 9, 2):

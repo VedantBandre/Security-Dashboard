@@ -4,7 +4,7 @@ Security Dashboard is an offline desktop app for investigating sign-in events. I
 
 ## Choose a workspace
 
-- **Try E Corp offline** opens a fictional investigation inbox. Use **Offline practice** in the top bar for a walkthrough. Start with **New case**, review the SharePoint finding, and enter a title. In the case, add a note or use **Manage** to assign an analyst and record a resolution. The bundled Inventory case shows how scanner and firewall evidence looks when attached.
+- **Try E Corp offline** opens a fictional investigation inbox. Use **Offline practice** in the top bar for a walkthrough. Start with **New case**, review the SharePoint finding, and enter a title. In the case, add a note or use **Manage** to assign an analyst and record a resolution. In **Monitoring**, replay the Inventory sign-ins, inspect network records and link them to case #4. **Firewall policies** lets you try a Squid rule change against a sample request. Practice uses bundled examples and leaves the system firewall untouched.
 - **This computer** opens your personal workspace. Saved sign-ins, connections, findings, reports, policy versions and cases persist on this computer. **Monitoring** starts with journal access off, including after a restart.
 
 Use **Switch workspace** in the top bar to return to the chooser. The practice copy resets when you switch away or close the app. You can also use its reset arrow and select **Restore demo**. A fresh copy has 676 events, nine findings, seven cases and two unclaimed findings. Use fictional notes in practice.
@@ -27,6 +27,12 @@ Write one UTF-8 JSON object per line. Use `v: 1` and `type: "auth"`. Each row ne
 `source` and `service` accept up to 64 bytes. `id`, `host` and `actor` accept up to 128 bytes. Identifiers start with an ASCII letter or digit and accept letters, digits, `-`, `_`, `.`, `:` and `@`. Account labels may contain spaces and Unicode, with no surrounding whitespace or control characters.
 
 The importer accepts up to 32 MiB and 100,000 lines per file and rejects individual lines over 16 KiB. It skips blank lines and otherwise schema-shaped rows with an unsupported version or type. Invalid JSON, missing or extra fields, and invalid field values are rejected. A repeat of the same source, host and record ID is counted as a duplicate. The isolated parser has a 12-second worker deadline and requires Landlock and seccomp support.
+
+## Try a Squid policy
+
+Open **Firewall policies**. In practice, switch between warehouse-proxy v17 and v18 to see why the Inventory request changes from denied to allowed. Select **New Squid draft**, then **Blocked site**. Move the domain rule below the device rule to see the effect of order. Practice edits are temporary.
+
+In **This computer**, change the example lists or edit a saved policy as a new version. **Save snapshot** records the rules and lists locally. The test request stays in the UI. **Compare versions** shows the differences. To use copies of the original project's domain, port and MAC lists, follow the [offline conversion guide](../docs/FIREWALL_POLICIES.md#convert-the-companion-projects-lists), then choose **Import snapshot**. The app does not contact the proxy or change its configuration.
 
 ## Reproduce the Inventory investigation
 

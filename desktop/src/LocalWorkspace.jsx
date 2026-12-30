@@ -9,8 +9,8 @@ import { useJournal } from './useJournal'
 import './local-workspace.css'
 
 const sections = {
-  events: 'Events', findings: 'Findings', cases: 'Cases',
-  reports: 'Scanner reports', policies: 'Firewall policies', monitoring: 'Monitoring',
+  cases: 'Cases', events: 'Events', findings: 'Findings', monitoring: 'Monitoring',
+  reports: 'Scanner reports', policies: 'Firewall policies',
 }
 const sourceKinds = { reports: 'report', policies: 'policy' }
 const statusLabel = { investigating: 'Investigating', resolved: 'Resolved' }
@@ -414,6 +414,17 @@ function PersonalWorkspace({ epoch }) {
       result => openCase(result.id, 'findings'))
   }
 
+  async function savePolicy(snapshot) {
+    let saved
+    await mutate('Saving snapshot…', 'Could not save this policy.',
+      () => invoke('change_local', { epoch, request: { op: 'save_policy', snapshot } }),
+      result => {
+        saved = { ...result.evidence, id: result.id }
+        setRefresh(n => n + 1)
+      })
+    return saved
+  }
+
   function updateCase(change) {
     const request = { ...change, id: data.id, revision: data.revision }
     return mutate('Saving…', 'Could not save this change.',
@@ -523,7 +534,7 @@ function PersonalWorkspace({ epoch }) {
       {data && request.op === 'findings' && <FindingList findings={data} busy={busy} onOpen={openCase} onCreate={createCase}/>}
       {data && request.op === 'cases' && <CaseList cases={data} busy={busy} onOpen={openCase}/>}
       {sourceKind && <div className="local-case-section">
-        <EvidenceBrowser key={sourceKind} epoch={epoch} kind={sourceKind} refresh={refresh} busy={busy}/>
+        <EvidenceBrowser key={sourceKind} epoch={epoch} kind={sourceKind} refresh={refresh} busy={busy} onSavePolicy={savePolicy}/>
       </div>}
       {data && request.op === 'case' && <CaseDetail key={data.id} item={data} busy={busy} epoch={epoch}
         onUpdate={updateCase} onExport={previewExport} onDelete={() => previewDeletion(data.id, data.title)}
