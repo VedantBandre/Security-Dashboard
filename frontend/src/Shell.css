@@ -114,7 +114,7 @@
   .app { display: block; --bar-height: 54px; }
   .topbar { height: var(--bar-height); padding: 0 8px; gap: 2px; }
   .topbar .nav-brand { font-size: 16px; gap: 7px; }
-  .topbar .nav-brand svg { width: 27px; }
+  .topbar .nav-brand img { width: 27px; height: 27px; }
   .nav-links { position: static; height: auto; padding: 5px; border-bottom: 1px solid var(--border); display: flex; gap: 3px; flex-wrap: wrap; }
   .nav-btn { flex: 1 1 86px; min-height: 44px; margin: 0; flex-direction: row; justify-content: center; padding: 4px; font-size: 13px; }
   .nav-btn svg { width: 17px; flex-shrink: 0; }
@@ -125,8 +125,8 @@
   .topbar .nav-brand { font-size: 14px; }
   .demo-guide { font-size: 0; gap: 0; width: 36px; height: 42px; padding: 0; }
   .topbar .glyph, .topbar .global-search { width: 36px; }
-  .topbar .nav-brand svg { width: 22px; }
+  .topbar .nav-brand img { width: 22px; height: 22px; }
 }
 @media (max-width: 370px) {
-  .topbar .nav-brand svg { display: none; }
+  .topbar .nav-brand { gap: 4px; font-size: 13px; }
 }
