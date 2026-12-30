@@ -1,7 +1,7 @@
 // Portfolio only. Django owns the sessions, CSRF check and private demo copies.
 const upstream = 'https://security-dashboard-sqlite-demo-7jo3.onrender.com'
 const routes = {
-  GET: /^\/(?:auth\/session|events|stats|suspicious|findings(?:\/\d+)?|investigations(?:\/\d+(?:\/evidence)?)?|users(?:\/(?:assignable|access-history))?|scanner-reports(?:\/\d+)?|firewall-snapshots(?:\/compare\?before=\d+&after=\d+)?)$/,
+  GET: /^\/(?:auth\/session|events|stats|suspicious|findings(?:\/\d+)?|investigations(?:\/\d+(?:\/evidence)?)?|users(?:\/(?:assignable|access-history))?|scanner-reports(?:\/\d+)?|firewall-snapshots(?:\/(?:\d+|compare\?before=\d+&after=\d+))?)$/,
   POST: /^\/(?:auth\/(?:login|demo-login|logout)|login-attempt|investigations(?:\/\d+\/(?:notes|evidence))?|users|scanner-reports|firewall-snapshots)$/,
   PATCH: /^\/(?:investigations|users)\/\d+$/,
 }

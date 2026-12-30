@@ -28,8 +28,8 @@ export default function ActivitySummary({ events, now, sample }) {
       <section className="panel activity-panel" aria-label="Recent authentication activity">
         <div className="panel-header">
           <div>
-            <h2>Authentication activity</h2>
-            <p>{sample ? 'Last 4 sample hours · 10-minute intervals (UTC)' : 'Hourly login volume · recent activity'}</p>
+            <h2>Sign-in activity</h2>
+            <p>{sample ? 'Last 4 sample hours · 10-minute intervals (UTC)' : 'Sign-ins per hour'}</p>
           </div>
           <span className="subtle-count">{recentCount} events</span>
         </div>

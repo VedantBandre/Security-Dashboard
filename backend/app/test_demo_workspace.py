@@ -14,7 +14,7 @@ from rest_framework.test import APIClient
 
 from . import demo_workspace
 from .accounts import set_role
-from .models import DemoDataset, Investigation, LoginEvent
+from .models import DemoDataset, FirewallPolicySnapshot, Investigation, LoginEvent
 
 User = get_user_model()
 
@@ -95,6 +95,37 @@ class InteractiveDemoTests(TransactionTestCase):
         self.assertEqual(first.post('/auth/logout', {}, format='json').status_code, 200)
         self.assertFalse(demo_workspace.available(fresh))
         self.assertEqual(second.get('/events').status_code, 200)
+
+    def test_firewall_detail_uses_only_the_current_private_copy(self):
+        first, _ = self.visit()
+        second, other = self.visit()
+        endpoint = '/firewall-snapshots'
+        seed = first.get(endpoint).json()[0]
+        self.assertTrue(first.get(f"{endpoint}/{seed['id']}").json()['rules'])
+        snapshot = {
+            'schema_version': 1, 'policy': 'private-proxy', 'version': 'v1',
+            'exported_at': '2026-12-01T10:00:00Z',
+            'rules': [{'id': 'block', 'action': 'deny', 'conditions': ['restricted']}],
+            'acls': [{'name': 'restricted', 'type': 'src', 'entries': ['192.0.2.1']}],
+        }
+        created = first.post(endpoint, snapshot, format='json')
+        self.assertEqual(created.status_code, 201)
+        path = f"{endpoint}/{created.json()['id']}"
+        self.assertEqual(second.get(path).status_code, 404)
+        second_acl = [{'name': 'restricted', 'type': 'src', 'entries': ['192.0.2.2']}]
+        second_copy = second.post(endpoint, {**snapshot, 'acls': second_acl}, format='json')
+        self.assertEqual(second_copy.status_code, 201)
+        self.assertEqual(second_copy.json()['id'], created.json()['id'])
+        self.assertEqual(second.get(path).json()['acls'], second_acl)
+        response = first.get(path)
+        self.assertEqual(response.json()['acls'], snapshot['acls'])
+        self.assertEqual(response.json()['imported_by'], demo_workspace.OPERATOR)
+        self.assertIn('no-store', response['Cache-Control'])
+        bare = APIClient()
+        bare.cookies = first.cookies.copy()
+        self.assertEqual(bare.get(path).status_code, 403)
+        self.assertEqual(bare.get(path, HTTP_X_DEMO_WORKSPACE=other).status_code, 403)
+        self.assertFalse(FirewallPolicySnapshot.objects.exists())
 
     def test_practice_roles_are_local_and_never_accept_credentials(self):
         client, key = self.visit()
