@@ -56,6 +56,7 @@ export const importScannerReport = report => request('/scanner-reports', {
     method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: report,
 });
 export const fetchFirewallSnapshots = () => request('/firewall-snapshots');
+export const fetchFirewallSnapshot = id => request(`/firewall-snapshots/${id}`);
 export const importFirewallSnapshot = snapshot => request('/firewall-snapshots', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: snapshot,
 });

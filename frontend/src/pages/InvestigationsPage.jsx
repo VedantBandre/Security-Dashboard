@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { fetchFindings, fetchInvestigations, fetchAssignableUsers } from '../api';
 import usePolling from '../hooks/usePolling';
 import Icon from '../components/Icon';
+import QueueSelect from '../components/QueueSelect';
 import { eventTime } from '../utils/events';
 import { useSession } from '../auth/SessionContext';
 import AlertsLayout from '../components/AlertsLayout';
@@ -16,15 +17,6 @@ async function fetchInbox() {
 }
 async function fetchReadOnlyInbox() {
   return { cases: await fetchInvestigations(), users: [] };
-}
-
-function QueueSelect({ children, ...props }) {
-  return (
-    <span className="queue-select">
-      <select {...props}>{children}</select>
-      <Icon name="down" size={16} />
-    </span>
-  );
 }
 
 function QueueFilters({ inbox, filters, setFilters }) {
@@ -97,7 +89,7 @@ function CaseInbox({ caseId, canWrite, isDemo }) {
         <div className="inbox-heading">
           <div>
             {isDemo && demo?.organization && <span className="eyebrow">{demo.organization} · Demo</span>}
-            <h2>Case inbox</h2>
+            {selected ? <h2>Case inbox</h2> : <h1>Case inbox</h1>}
           </div>
           <button className="glyph" aria-label="Refresh cases" onClick={refresh}>
             <Icon name="refresh" />

@@ -3,7 +3,17 @@ import { fetchScannerReport, fetchScannerReports, importScannerReport } from '..
 
 const severityClasses = { high: 'badge-fail', medium: 'badge-alert', low: 'badge-clean', none: 'badge-clean' };
 
-export default function ScannerReportsPage() {
+const sampleReport = `SCAN REPORT — https://warehouse.ecorp.example
+2026-12-10 11:24:00
+=======================================================
+[!] WARN: Session responses use a different cache policy from the inventory application baseline. (Low)
+[+] INFO: The application redirects visitors to the corporate sign-in page. (None)
+-------------------------------------------------------
+Summary - High: 0  Medium: 0  Low: 1
+=======================================================`;
+
+export default function ScannerReportsPage({ demo = false }) {
+  const [text, setText] = useState('');
   const [reports, setReports] = useState(null);
   const [selected, setSelected] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -11,8 +21,20 @@ export default function ScannerReportsPage() {
 
   useEffect(() => {
     let active = true;
-    fetchScannerReports().then(rows => {
-      if (active) setReports(rows);
+    fetchScannerReports().then(async rows => {
+      if (!active) return;
+      setReports(rows);
+      if (demo && rows.length) {
+        setBusy(true);
+        try {
+          const latest = await fetchScannerReport(rows[0].id);
+          if (active) setSelected(latest);
+        } catch (reason) {
+          if (active) setError(reason.message);
+        } finally {
+          if (active) setBusy(false);
+        }
+      }
     }).catch(error => {
       if (active) {
         setReports([]);
@@ -20,20 +42,18 @@ export default function ScannerReportsPage() {
       }
     });
     return () => { active = false; };
-  }, []);
+  }, [demo]);
 
   async function importReport(event) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const reportText = new FormData(form).get('report');
     setBusy(true);
     setError('');
     try {
-      const report = await importScannerReport(reportText);
+      const report = await importScannerReport(text);
       setReports(rows => [report, ...rows.filter(row => row.id !== report.id)]
         .sort((a, b) => b.imported_at.localeCompare(a.imported_at) || b.id - a.id).slice(0, 25));
       setSelected(report);
-      form.reset();
+      setText('');
     } catch (error) {
       setError(error.message);
     } finally {
@@ -55,7 +75,10 @@ export default function ScannerReportsPage() {
 
   return (
     <section className="page">
-      <header className="page-header"><h1>Scanner reports</h1></header>
+      <header className="page-header"><div>
+        <h1>Scanner reports</h1>
+        <p>Review saved findings and link them to an investigation from the case inbox.</p>
+      </div></header>
       {error && <div className="error-banner" role="alert">{error}</div>}
       <div className="case-layout">
         <div className="case-main">
@@ -92,10 +115,17 @@ export default function ScannerReportsPage() {
         <div className="case-aside">
           <section className="panel case-section">
             <h2>Import a report</h2>
-            <p className="section-description" id="scanner-report-help">Paste the scanner output from its SCAN REPORT heading through the summary. Use a report you’re authorized to share with this workspace.</p>
+            <p className="section-description" id="scanner-report-help">
+              {demo ? 'Try the fictional sample or paste synthetic scanner output. Use fictional data only.'
+                : 'Paste the scanner output from its SCAN REPORT heading through the summary. Use a report you’re authorized to share with this workspace.'}
+            </p>
             <form onSubmit={importReport}>
-              <label className="form-field">Scanner output<textarea name="report" rows={10} required maxLength={32768} aria-describedby="scanner-report-help" /></label>
-              <button className="btn btn-primary" disabled={busy || reports === null}>Import report</button>
+              <label className="form-field">Scanner output<textarea name="report" value={text} onChange={event => setText(event.target.value)} disabled={busy} rows={10} required maxLength={32768} aria-describedby="scanner-report-help" /></label>
+              <div className="header-actions">
+                {demo && <button className="btn" type="button" disabled={busy || Boolean(text.trim())}
+                  onClick={() => setText(sampleReport)}>Load sample report</button>}
+                <button className="btn btn-primary" disabled={busy || reports === null}>Import report</button>
+              </div>
             </form>
           </section>
         </div>

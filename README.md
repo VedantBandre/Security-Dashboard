@@ -6,9 +6,11 @@
 
 Security Dashboard is a SOC demo built with **React, Vite, Django REST Framework, and SQLite**. It turns reported login activity into searchable events, captures evidence when detection rules trigger, and lets analysts track investigations through to a recorded resolution.
 
-[Open the live demo](https://security-dashboard-sqlite-demo-7jo3.onrender.com/) and select **Explore demo** to join E Corp’s fictional security team. Your private practice copy has 676 synthetic sign-ins across nine services, seven investigations, 13 analyst notes and two findings ready for you to investigate.
+[Open the live demo](https://ecorp-dashboard.vercel.app/) and select **Explore demo** to join E Corp’s fictional security team. Your private practice copy has 676 synthetic sign-ins across nine services, seven investigations, 13 analyst notes and two findings ready for you to investigate.
 
 **Create a case** with **New case → Review finding → Open investigation**. Name it, assign an analyst, attach evidence and record a decision. Use fictional data only. Reload the page or choose **Interactive demo → Reset demo** to start over.
+
+**Try Monitoring.** Replay 11 sign-ins, inspect a saved packet header and link a connection to the Inventory case. In **Firewall policies**, compare two versions of the warehouse proxy rules or try a draft with the sample requests.
 
 **Try the Finance case.** Six Microsoft Entra ID sign-ins failed from the same IP. Open **Source history** to find a later success, then read **Notes** to see what the analyst still needs to confirm. [Follow the two-minute walkthrough](docs/ECORP.md).
 
@@ -35,7 +37,9 @@ Security Dashboard is a SOC demo built with **React, Vite, Django REST Framework
 
 | Area | What you can do | Where to start |
 | --- | --- | --- |
-| Monitoring | See event counts, hourly activity, and the busiest source IPs | **Events** |
+| Sign-in activity | See event counts, hourly activity and the busiest source IPs | **Events** |
+| Monitoring | Replay synthetic events, inspect connections and packets, and link them to the Inventory case | **Explore demo → Monitoring** |
+| Case summary | Preview and download redacted JSON with counts and a decision timeline | **Explore demo → Cases → Evidence** |
 | Event exploration | Search, filter, page through results, inspect raw records, and export CSV | **Events → Details** |
 | Suspicious activity | Review events flagged by the detection rules | **Alerts → Flagged events** |
 | Detection evidence | Read the rule, threshold, observed count, time window, and captured events | **Alerts → Findings** |
@@ -183,6 +187,8 @@ Select an account name in the evidence table to view its sign-ins by source IP. 
 Choose **Start investigation** and use **Manage** to assign an active analyst or administrator and adjust severity. Add notes describing the evidence you reviewed and your next steps. Notes and changes retain the authenticated author's identity and time.
 
 ![Inventory case with linked firewall and scanner evidence](docs/screenshots/investigation.png)
+
+In [Firewall policies](docs/FIREWALL_POLICIES.md), test a request against a saved Squid policy, see which rule decides it and try a new version. The offline converter turns the companion firewall project's domain, port and device lists into a proposal. Saving or comparing versions leaves the live proxy unchanged.
 
 To resolve an investigating case, open **Manage**, select **True positive**, **False positive**, or **Benign activity**, and supply a closure reason. The saved decision appears alongside the evidence and history.
 

@@ -31,15 +31,11 @@ export default function Dashboard({ sample, params }) {
         <>
           <div className="page-header">
             <div>
-              <span className="eyebrow">Authentication monitoring</span>
-              <h1>Security overview</h1>
-              <p>
-                {end
-                  ? 'Sample ending ' + eventTime(end, sample)
-                  : 'Monitor sign-ins and investigate suspicious sources.'}
-              </p>
+              <h1>Sign-in events</h1>
+              <p>Review sign-ins and trace unusual activity to its source.</p>
             </div>
             <div className="header-actions">
+              {end && <span className="refresh-note">Sample ending {eventTime(end, sample)}</span>}
               {lastRefresh && !sample && (
                 <span className={`refresh-note ${error ? 'refresh-stale' : ''}`}>
                   <span className="status-dot" />
@@ -54,21 +50,21 @@ export default function Dashboard({ sample, params }) {
             </div>
           </div>
           <div className="stats-row">
-            <StatCard label="Total Events" value={stats.total} description="All recorded login attempts" />
+            <StatCard label="Total sign-ins" value={stats.total} description="All recorded login attempts" />
             <StatCard
-              label="Successful Logins"
+              label="Successful sign-ins"
               value={stats.succeeded}
               variant="ok"
               description="Authentication succeeded"
             />
             <StatCard
-              label="Failed Logins"
+              label="Failed sign-ins"
               value={stats.failed}
               variant="fail"
               description="Authentication was unsuccessful"
             />
             <StatCard
-              label="Suspicious Events"
+              label="Flagged events"
               value={stats.suspicious}
               variant="alert"
               description="Events associated with flagged IPs"
@@ -81,7 +77,10 @@ export default function Dashboard({ sample, params }) {
       )}
       {filtered && (
         <div className="page-header">
-          <a href="#events">← All events</a>
+          <div>
+            <a href="#events">← All events</a>
+            {!account && <h1>{eventId ? 'Event #' + eventId : 'Events from ' + source}</h1>}
+          </div>
           <button className="btn" onClick={refresh}>
             Refresh
           </button>

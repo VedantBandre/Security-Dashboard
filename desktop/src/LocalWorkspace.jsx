@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useRef, useState } from 'react'
 import './local-workspace.css'
 
-const sections = { events: 'Events', findings: 'Findings', cases: 'Cases' }
+const sections = { cases: 'Cases', events: 'Events', findings: 'Findings' }
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
   timeStyle: 'medium',

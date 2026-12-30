@@ -4,7 +4,7 @@ Security Dashboard is an offline desktop app for investigating sign-in events. I
 
 ## Choose a workspace
 
-- **Try E Corp offline** opens a fictional investigation inbox. Use **Offline practice** in the top bar for a walkthrough. Start with **New case**, review the SharePoint finding, and enter a title. In the case, add a note or use **Manage** to assign an analyst and record a resolution. The bundled Inventory case shows how scanner and firewall evidence looks when attached.
+- **Try E Corp offline** opens a fictional investigation inbox. Use **Offline practice** in the top bar for a walkthrough. Start with **New case**, review the SharePoint finding, and enter a title. In the case, add a note or use **Manage** to assign an analyst and record a resolution. In **Monitoring**, replay the Inventory sign-ins, inspect network records and link them to case #4. **Firewall policies** lets you try a Squid rule change against a sample request. Practice uses bundled examples and leaves the system firewall untouched.
 - **This computer** opens your personal workspace for analyzing sign-ins you import from a file. Imported events, findings, cases and notes persist on this computer when you leave or restart.
 
 Use **Switch workspace** in the top bar to return to the chooser. The practice copy resets when you switch away or close the app. You can also use its reset arrow and select **Restore demo**. A fresh copy has 676 events, nine findings, seven cases and two unclaimed findings. Use fictional notes in practice.

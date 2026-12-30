@@ -1,0 +1,85 @@
+.mn-demo { container: monitoring / inline-size; --mn-pad: 20px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.mn-demo .page-header a { flex-shrink: 0; }
+.mn-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.mn-demo .panel-header { padding: var(--mn-pad); flex-wrap: wrap; }
+.mn-controls, .mn-progress, .mn-saved a { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mn-progress {
+  justify-content: space-between; padding: 12px var(--mn-pad);
+  background: var(--surface-soft); border-top: 1px solid var(--border);
+}
+.mn-track { display: flex; padding: 0 var(--mn-pad) 16px; }
+.mn-track button {
+  position: relative; flex: 1; display: grid; justify-items: center; gap: 8px;
+  min-width: 0; padding: 5px 0; border: 0; background: none;
+}
+.mn-track button::before {
+  content: ''; position: absolute; top: 16px; height: 2px; width: 100%; background: var(--border);
+}
+.mn-track button:first-child::before { left: 50%; width: 50%; }
+.mn-track button:last-child::before { right: 50%; width: 50%; }
+.mn-track button span {
+  position: relative; display: grid; place-items: center; width: 24px; height: 24px;
+  background: var(--surface); border-radius: 50%; box-shadow: inset 0 0 0 1px currentColor;
+}
+.mn-track button:not([data-future=true]) span { background: currentColor; }
+.mn-track button:not([data-future=true]) svg { color: var(--surface); }
+.mn-track time, .mn-flow time, .mn-packet time { color: var(--muted); font-size: 12px; }
+.mn-track button:is([aria-current], :hover) span { outline: 2px solid var(--accent); outline-offset: 3px; }
+.mn-track button[aria-current] time { color: var(--accent); font-weight: 650; }
+.mn-split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr); }
+.mn-filters { padding: 0 var(--mn-pad) 16px; }
+.mn-filters .queue-select { flex-basis: auto; min-width: 0; }
+.mn-filters .btn[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.mn-flow {
+  display: grid; width: 100%; grid-template-columns: 14ch 1fr auto; text-align: left; align-items: center;
+  gap: 12px; color: var(--text); border: none; background: none; border-top: 1px solid var(--border);
+  padding: 14px var(--mn-pad);
+}
+.mn-flow strong { display: block; font-weight: 600; margin-bottom: 3px; }
+.mn-flow .mono { font-size: 12px; }
+.mn-flow:hover, .mn-packet summary:hover { background: var(--surface-soft); }
+.mn-flow[aria-pressed=true] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
+.mn-flow[aria-pressed=true] strong:first-child { color: var(--accent); }
+.mn-flow:focus-visible, .mn-packet summary:focus-visible { outline-offset: -3px; }
+.mn-review {
+  background: var(--surface-soft); border-left: 1px solid var(--border); padding: var(--mn-pad);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.mn-review h3 { margin-bottom: 6px; font-size: 15px; }
+.mn-review dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
+.mn-review dt, .mn-review .muted { font-size: 12px; color: var(--muted); }
+.mn-review dd { margin: 2px 0 0; font-weight: 600; }
+.mn-attach, .mn-saved { margin-top: auto; }
+.mn-attach .form-field { margin: 0 0 10px; color: var(--text); }
+.mn-attach textarea { border-color: var(--input-line); }
+.mn-attach .mn-controls { gap: 12px; }
+.mn-saved a { font-weight: 600; }
+.mn-saved p { margin-top: 6px; white-space: pre-wrap; }
+.mn-endpoints { color: var(--muted); padding: 0 var(--mn-pad) 14px; }
+.mn-packet { border-top: 1px solid var(--border); }
+.mn-packet summary { padding: 16px var(--mn-pad); cursor: pointer; font-weight: 550; }
+.mn-packet summary span { float: right; }
+.mn-packet time { margin-left: 10px; font-weight: 400; }
+.mn-packet p { margin: 0 var(--mn-pad) 12px; }
+@container monitoring (max-width: 930px) {
+  .mn-split { grid-template-columns: minmax(0, 1fr); }
+  .mn-review { border: 0; border-top: 1px solid var(--border); }
+  .mn-track time { display: none; }
+  .mn-track button { padding-block: 10px; }
+  .mn-track button::before { top: 21px; }
+}
+@container monitoring (max-width: 560px) {
+  .mn-panels { --mn-pad: 14px; gap: 14px; }
+  .mn-flow { grid-template-columns: 1fr auto; gap: 6px; }
+  .mn-flow > span:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .mn-flow > span:nth-child(2) strong { display: inline; margin-right: 7px; }
+  .mn-progress { flex-direction: column; align-items: start; gap: 4px; }
+  .mn-track { padding: 0 6px 6px; }
+  .mn-track button span { width: 18px; height: 18px; }
+  .mn-track button::before { top: 18px; }
+  .mn-track button:is([aria-current], :hover) span { outline-offset: 1px; }
+  .mn-packet time { display: block; margin: 4px 0 0; }
+  .mn-packet summary span { float: none; position: absolute; top: 16px; right: var(--mn-pad); }
+  .mn-packet summary { position: relative; }
+  .mn-filters .queue-select { flex: 1 1 146px; }
+}

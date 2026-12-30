@@ -8457,19 +8457,88 @@
   ],
   "snapshots": [
     {
+      "acls": [
+        {
+          "entries": [
+            "inventory.ecorp.example"
+          ],
+          "name": "inventory",
+          "type": "dstdomain"
+        },
+        {
+          "entries": [
+            "192.0.2.64/28",
+            "192.0.2.80/28"
+          ],
+          "name": "warehouse",
+          "type": "src"
+        }
+      ],
       "exported_at": "2026-12-10T11:00:00Z",
       "id": 2,
       "imported_at": "2026-12-10T11:21:00Z",
       "imported_by": "nora.chen",
       "policy": "warehouse-proxy",
+      "rules": [
+        {
+          "action": "allow",
+          "conditions": [
+            "warehouse",
+            "inventory"
+          ],
+          "id": "inventory"
+        },
+        {
+          "action": "deny",
+          "conditions": [
+            "all"
+          ],
+          "id": "default-deny"
+        }
+      ],
+      "schema_version": 1,
       "version": "v18"
     },
     {
+      "acls": [
+        {
+          "entries": [
+            "inventory.ecorp.example"
+          ],
+          "name": "inventory",
+          "type": "dstdomain"
+        },
+        {
+          "entries": [
+            "192.0.2.64/28"
+          ],
+          "name": "warehouse",
+          "type": "src"
+        }
+      ],
       "exported_at": "2026-12-09T11:00:00Z",
       "id": 1,
       "imported_at": "2026-12-10T11:21:00Z",
       "imported_by": "nora.chen",
       "policy": "warehouse-proxy",
+      "rules": [
+        {
+          "action": "allow",
+          "conditions": [
+            "warehouse",
+            "inventory"
+          ],
+          "id": "inventory"
+        },
+        {
+          "action": "deny",
+          "conditions": [
+            "all"
+          ],
+          "id": "default-deny"
+        }
+      ],
+      "schema_version": 1,
       "version": "v17"
     }
   ]
