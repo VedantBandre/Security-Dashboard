@@ -2,7 +2,7 @@ use super::*;
 use crate::evidence::{self, Evidence};
 
 const MAX_SOURCES: i64 = 512;
-const MAX_LINKS: i64 = 100;
+pub(super) const MAX_LINKS: i64 = 100;
 pub(super) const CHANGED: &str = "This case has changed. Reopen its details and try again.";
 
 pub(super) fn next_revision(tx: &Transaction<'_>) -> Result<i64, String> {
@@ -256,7 +256,7 @@ impl Store {
         let inserted = tx
             .execute(
                 "INSERT INTO links (case_id,source_id,finding_index,after_id,note,created_at)
-             SELECT ?1,?2,?3,?4,?5,?6 WHERE (SELECT count(*) FROM links WHERE case_id = ?1) + (SELECT count(*) FROM flow_links WHERE case_id = ?1) < ?7",
+             SELECT ?1,?2,?3,?4,?5,?6 WHERE (SELECT count(*) FROM evidence_links WHERE case_id = ?1) < ?7",
                 params![
                     id,
                     source_id,
@@ -312,17 +312,22 @@ impl Store {
             item["created_at"] = json!(row.get::<_, String>(3).map_err(database_error)?);
             links.push(item);
         }
-        let mut flows = self.connection.prepare("SELECT id,author,created_at,note,summary FROM flow_links WHERE case_id=?1 ORDER BY id").map_err(database_error)?;
-        let mut rows = flows.query([id]).map_err(database_error)?;
+        let mut summaries = self.connection.prepare(
+            "SELECT id,author,created_at,note,summary,'flow' AS kind FROM flow_links WHERE case_id=?1
+             UNION ALL
+             SELECT id,author,created_at,note,summary,'capture' AS kind FROM capture_links WHERE case_id=?1
+             ORDER BY kind DESC, id"
+        ).map_err(database_error)?;
+        let mut rows = summaries.query([id]).map_err(database_error)?;
         while let Some(row) = rows.next().map_err(database_error)? {
             let summary: String = row.get(4).map_err(database_error)?;
-            links.push(
-                json!({"kind":"flow","id":row.get::<_,i64>(0).map_err(database_error)?,
+            let kind: String = row.get(5).map_err(database_error)?;
+            let mut item = json!({"kind":kind,"id":row.get::<_,i64>(0).map_err(database_error)?,
                 "author":row.get::<_,String>(1).map_err(database_error)?,
                 "created_at":row.get::<_,String>(2).map_err(database_error)?,
-                "note":row.get::<_,String>(3).map_err(database_error)?,
-                "flow":serde_json::from_str::<Value>(&summary).map_err(|_|DATABASE_ERROR)?}),
-            );
+                "note":row.get::<_,String>(3).map_err(database_error)?});
+            item[kind] = serde_json::from_str(&summary).map_err(|_| DATABASE_ERROR)?;
+            links.push(item);
         }
         Ok(links)
     }
@@ -359,8 +364,7 @@ impl Store {
         let inserted = tx
             .execute(
                 "INSERT INTO flow_links (case_id,flow_id,summary,created_at,note)
-            SELECT ?1,?2,?3,?4,?5 WHERE (SELECT count(*) FROM links WHERE case_id=?1) +
-                (SELECT count(*) FROM flow_links WHERE case_id=?1) < ?6",
+            SELECT ?1,?2,?3,?4,?5 WHERE (SELECT count(*) FROM evidence_links WHERE case_id=?1) < ?6",
                 params![id, flow_id, summary.to_string(), now()?, note, MAX_LINKS],
             )
             .map_err(database_error)?;

@@ -625,3 +625,183 @@ fn upgrade_preserves_v1_cases_and_expires_the_private_snapshot() {
         .unwrap();
     assert!(Store::open(&path).is_err());
 }
+
+fn capture_summary() -> Value {
+    let time = "2026-12-10T11:16:00.123456789Z";
+    json!({
+        "format":"pcapng", "sha256":"ab".repeat(32), "parser_version":1,
+        "size_bytes":480, "packets":4, "skipped":1, "conversations":2,
+        "earliest":time, "latest":time,
+        "conversation":{"id":0,"a":"[2001:db8::1]:42550","b":"[2001:db8::2]:443",
+            "protocol":"tcp","packets":2,"a_to_b":1,"b_to_a":1,
+            "bytes":200,"captured_bytes":180,"earliest":time,"latest":time}
+    })
+}
+
+#[test]
+fn capture_links_are_frozen_case_scoped_and_count_only_in_exports() {
+    let dir = TestDirectory::new();
+    let mut store = Store::open(&dir.database()).unwrap();
+    let (id, revision) = inventory(&mut store);
+    let summary = capture_summary();
+    let original = store.read(Read::Case { id }).unwrap();
+    let attach =
+        |store: &mut Store, s: &Value, note: &str| store.attach_capture(id, revision, s, note);
+    assert!(attach(&mut store, &summary, "   ").is_err());
+    for key in ["path", "comments", "packets_raw"] {
+        let mut bad = summary.clone();
+        bad[key] = json!("CANARY_NEVER_STORE");
+        assert!(attach(&mut store, &bad, "Rejected").is_err());
+    }
+    let mut bad = summary.clone();
+    bad["conversation"]["rows"] = json!([{"payload":"CANARY_NEVER_STORE"}]);
+    assert!(attach(&mut store, &bad, "Rejected").is_err());
+    assert_eq!(store.read(Read::Case { id }).unwrap(), original);
+    assert_eq!(
+        attach(&mut store, &summary, "Private capture note").unwrap()["duplicate"],
+        false
+    );
+    let saved = store.read(Read::Case { id }).unwrap();
+    assert_eq!(saved["finding"], original["finding"]);
+    assert_eq!(saved["links"][0]["kind"], "capture");
+    assert_eq!(saved["links"][0]["capture"], summary);
+    assert_eq!(saved["links"][0]["note"], "Private capture note");
+    assert_eq!(saved["links"][0]["author"], "Local analyst");
+    assert_eq!(
+        attach(&mut store, &summary, "Replacement").unwrap()["duplicate"],
+        true
+    );
+    let mut different = summary.clone();
+    different["conversation"]["bytes"] = json!(201);
+    assert!(attach(&mut store, &different, "Changed").is_err());
+    different["conversation"]["id"] = json!(1);
+    assert!(attach(&mut store, &different, "Stale").is_err());
+    drop(store);
+    assert!(
+        !String::from_utf8_lossy(&fs::read(dir.database()).unwrap()).contains("CANARY_NEVER_STORE")
+    );
+    let mut store = Store::open(&dir.database()).unwrap();
+    assert_eq!(store.read(Read::Case { id }).unwrap(), saved);
+    let revision = case_revision(&store, id);
+    let export = store.redacted_export(id, revision).unwrap();
+    let redacted: Value = serde_json::from_str(&export).unwrap();
+    assert_eq!(redacted["capture_summaries"], 1);
+    for private in [
+        "Private capture note",
+        "2001:db8",
+        "pcapng",
+        "abababab",
+        "captured_bytes",
+        "42550",
+    ] {
+        assert!(!export.contains(private));
+    }
+
+    store
+        .change(Change::Decide {
+            id,
+            revision,
+            action: Decision::Resolve,
+            reason: "Complete".into(),
+        })
+        .unwrap();
+    assert!(store
+        .attach_capture(id, case_revision(&store, id), &different, "Closed")
+        .is_err());
+    let counts = store.read(Read::Deletion { id: Some(id) }).unwrap();
+    assert_eq!(counts["links"], 1);
+    store
+        .change(Change::Delete {
+            id: Some(id),
+            revision: counts["revision"].as_i64().unwrap(),
+        })
+        .unwrap();
+    assert_eq!(store.read(Read::Deletion { id: None }).unwrap()["links"], 0);
+}
+
+#[test]
+fn captures_share_evidence_cap_with_reports_and_clear_with_the_workspace() {
+    let dir = TestDirectory::new();
+    let mut store = Store::open(&dir.database()).unwrap();
+    let (id, revision) = inventory(&mut store);
+    let [report_id, before_id, after_id] = inventory_sources(&mut store);
+    store
+        .change(Change::AttachReport {
+            id,
+            revision,
+            report_id,
+            finding_index: 0,
+            note: "Report".into(),
+        })
+        .unwrap();
+    let mut summary = capture_summary();
+    let mut revision = case_revision(&store, id);
+    for n in 1..investigations::MAX_LINKS {
+        summary["sha256"] = json!(format!("{n:064x}"));
+        store
+            .attach_capture(id, revision, &summary, "Selected")
+            .unwrap();
+        revision += 1;
+    }
+    assert!(store
+        .attach_capture(id, revision, &capture_summary(), "Over limit")
+        .is_err());
+    assert!(store
+        .change(Change::AttachPolicy {
+            id,
+            revision,
+            before_id,
+            after_id,
+            note: "Over limit".into()
+        })
+        .is_err());
+    assert_eq!(case_revision(&store, id), revision);
+    let all = store.read(Read::Deletion { id: None }).unwrap();
+    assert_eq!(all["links"], investigations::MAX_LINKS);
+    store
+        .change(Change::Delete {
+            id: None,
+            revision: all["revision"].as_i64().unwrap(),
+        })
+        .unwrap();
+    assert_eq!(store.read(Read::Deletion { id: None }).unwrap()["links"], 0);
+}
+
+#[test]
+fn failed_v3_upgrade_preserves_existing_investigation_for_retry() {
+    let dir = TestDirectory::new();
+    let path = dir.database();
+    let mut store = Store::open(&path).unwrap();
+    let (id, revision) = inventory(&mut store);
+    let existing = store.read(Read::Case { id }).unwrap();
+    // Reconstruct the v3 schema with a deliberate conflict to exercise rollback.
+    store
+        .connection
+        .execute_batch(
+            "DROP VIEW evidence_links; DROP TABLE capture_links;
+        PRAGMA user_version=3; CREATE TABLE evidence_links (blocked INTEGER);",
+        )
+        .unwrap();
+    drop(store);
+    assert!(Store::open(&path).is_err());
+    let backup = path.with_extension("sqlite3.v3-migration");
+    assert_eq!(
+        fs::metadata(&backup).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    let db = Connection::open(&path).unwrap();
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
+            .unwrap(),
+        3
+    );
+    assert!(db.prepare("SELECT 1 FROM capture_links").is_err());
+    db.execute_batch("DROP TABLE evidence_links;").unwrap();
+    drop(db);
+    let mut store = Store::open(&path).unwrap();
+    assert!(!backup.exists());
+    assert_eq!(store.read(Read::Case { id }).unwrap(), existing);
+    store
+        .attach_capture(id, revision, &capture_summary(), "After migration")
+        .unwrap();
+}

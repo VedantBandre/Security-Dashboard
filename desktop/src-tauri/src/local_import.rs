@@ -1,5 +1,5 @@
-use crate::connections;
 use crate::evidence::{self, Evidence, Kind};
+use crate::{capture, connections};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufWriter, Read, Write};
@@ -9,6 +9,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 use time::format_description::well_known::Rfc3339;
@@ -49,11 +50,13 @@ enum InputProblem {
     TooLarge,
     TooManyRows,
     InvalidEvidence(Kind),
+    Capture(capture::Problem),
 }
 
 impl InputProblem {
     fn message(self) -> String {
         match self {
+            Self::Capture(problem) => problem.message(),
             Self::Unreadable => "The selected file could not be read.",
             Self::TooLarge => "The selected file exceeds the 32 MiB import limit.",
             Self::InvalidEvidence(kind) => kind.invalid(),
@@ -268,6 +271,7 @@ fn open_selected(path: &Path, max_bytes: usize) -> Result<File, String> {
     if metadata.len() > max_bytes as u64 {
         return Err(match max_bytes {
             MAX_BYTES => InputProblem::TooLarge.message(),
+            capture::MAX_BYTES => capture::Problem::TooLarge.message().into(),
             _ => format!(
                 "The selected file exceeds the {} KiB limit.",
                 max_bytes / 1024
@@ -275,6 +279,32 @@ fn open_selected(path: &Path, max_bytes: usize) -> Result<File, String> {
         });
     }
     Ok(file)
+}
+
+pub fn parse_capture(path: &Path, cancel: &AtomicBool) -> Result<capture::Preview, String> {
+    let output = worker_output(
+        path,
+        "--capture-worker",
+        capture::MAX_BYTES,
+        MAX_OUTPUT_BYTES,
+        Some(cancel),
+    )?;
+    check_cancelled(Some(cancel))?;
+    let response: Result<capture::Parsed, InputProblem> =
+        serde_json::from_slice(&output).map_err(|_| WORKER_FAILURE)?;
+    let preview = response
+        .map_err(InputProblem::message)?
+        .verify()
+        .ok_or(WORKER_FAILURE)?;
+    check_cancelled(Some(cancel))?;
+    Ok(preview)
+}
+
+fn check_cancelled(cancel: Option<&AtomicBool>) -> Result<(), String> {
+    if cancel.is_some_and(|flag| flag.load(Ordering::Acquire)) {
+        return Err("Capture preview cancelled.".into());
+    }
+    Ok(())
 }
 
 pub fn parse_selected(path: &Path) -> Result<ParsedImport, String> {
@@ -294,7 +324,7 @@ fn parse_worker_lines<T: serde::de::DeserializeOwned>(
     argument: &str,
     validate: fn(&T) -> bool,
 ) -> Result<T, String> {
-    let output = worker_output(path, argument, MAX_BYTES, MAX_OUTPUT_BYTES)?;
+    let output = worker_output(path, argument, MAX_BYTES, MAX_OUTPUT_BYTES, None)?;
     let response: Result<T, InputProblem> =
         serde_json::from_slice(&output).map_err(|_| WORKER_FAILURE)?;
     let import = response.map_err(InputProblem::message)?;
@@ -310,7 +340,13 @@ pub fn parse_evidence(path: &Path, kind: Kind) -> Result<Evidence, String> {
         Kind::Policy => "--policy-worker",
     };
     // Allow room for the JSON envelope and escaping of scanner messages.
-    let output = worker_output(path, argument, kind.byte_limit(), 4 * kind.byte_limit())?;
+    let output = worker_output(
+        path,
+        argument,
+        kind.byte_limit(),
+        4 * kind.byte_limit(),
+        None,
+    )?;
     let response: Result<Evidence, InputProblem> =
         serde_json::from_slice(&output).map_err(|_| WORKER_FAILURE)?;
     let evidence = response.map_err(InputProblem::message)?;
@@ -325,7 +361,9 @@ fn worker_output(
     argument: &str,
     max_bytes: usize,
     max_output: usize,
+    cancel: Option<&AtomicBool>,
 ) -> Result<Vec<u8>, String> {
+    check_cancelled(cancel)?;
     let file = open_selected(path, max_bytes)?;
     let executable = std::env::current_exe().map_err(|_| WORKER_FAILURE)?;
     let mut command = Command::new(executable);
@@ -348,8 +386,9 @@ fn worker_output(
             }
         });
     }
+    check_cancelled(cancel)?;
     let mut child = command.spawn().map_err(|_| WORKER_FAILURE)?;
-    match read_worker(&mut child, max_output) {
+    match read_worker(&mut child, max_output, cancel) {
         Ok(output) => Ok(output),
         Err(error) => {
             let _ = child.kill();
@@ -362,7 +401,11 @@ fn worker_output(
     }
 }
 
-fn read_worker(child: &mut Child, max_output: usize) -> Result<Vec<u8>, String> {
+fn read_worker(
+    child: &mut Child,
+    max_output: usize,
+    cancel: Option<&AtomicBool>,
+) -> Result<Vec<u8>, String> {
     let deadline = Instant::now() + WORKER_TIMEOUT;
     let mut stdout = child.stdout.take().ok_or(WORKER_FAILURE)?;
     let fd = stdout.as_raw_fd();
@@ -374,6 +417,7 @@ fn read_worker(child: &mut Child, max_output: usize) -> Result<Vec<u8>, String> 
     let mut chunk = [0; 16 * 1024];
     let mut eof = false;
     while Instant::now() < deadline {
+        check_cancelled(cancel)?;
         if eof {
             if let Some(status) = child.try_wait().map_err(|_| WORKER_FAILURE)? {
                 return if status.success() {
@@ -397,6 +441,10 @@ fn read_worker(child: &mut Child, max_output: usize) -> Result<Vec<u8>, String> 
         thread::sleep(Duration::from_millis(5));
     }
     Err("The selected file took too long to check. Try a smaller export.".into())
+}
+
+pub fn run_capture_worker() -> Result<(), String> {
+    run_restricted(|| capture::parse(io::stdin().lock()).map_err(InputProblem::Capture))
 }
 
 pub fn run_worker() -> Result<(), String> {
@@ -664,5 +712,60 @@ mod tests {
         assert!(!parsed.is_valid());
         parsed.rejected = usize::MAX;
         assert!(!parsed.is_valid());
+    }
+
+    #[test]
+    fn capture_cancellation_stops_before_open_and_interrupts_a_waiting_worker() {
+        let cancel = AtomicBool::new(true);
+        assert!(
+            matches!(parse_capture(Path::new("not-opened"), &cancel),Err(message) if message.contains("cancelled"))
+        );
+        // A pipe with no input is a deterministic stand-in for a slow worker.
+        let mut child = Command::new("/usr/bin/cat")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        cancel.store(false, Ordering::Release);
+        let result = thread::scope(|scope| {
+            scope.spawn(|| {
+                thread::sleep(Duration::from_millis(10));
+                cancel.store(true, Ordering::Release);
+            });
+            read_worker(&mut child, 256, Some(&cancel))
+        });
+        let _ = child.kill();
+        child.wait().unwrap();
+        assert!(matches!(result,Err(message) if message.contains("cancelled")));
+    }
+
+    #[test]
+    #[ignore = "requires the Fedora worker kernel features; run separately"]
+    fn isolated_worker_denies_unrelated_access() {
+        // Apply the two thread-local filters on a fresh thread. This keeps the
+        // test runner unconfined and avoids any process-wide resource changes.
+        thread::spawn(|| {
+            let mut unrelated = File::open("/dev/null").unwrap();
+            restrict_filesystem().unwrap();
+            assert_eq!(
+                File::open("/dev/null").unwrap_err().raw_os_error(),
+                Some(libc::EACCES)
+            );
+            restrict_syscalls().unwrap();
+            assert_eq!(
+                File::open("/dev/null").unwrap_err().raw_os_error(),
+                Some(libc::EPERM)
+            );
+            assert_eq!(
+                unrelated.read(&mut [0]).unwrap_err().raw_os_error(),
+                Some(libc::EPERM)
+            );
+            // SAFETY: socket takes three integers. No bind or connect occurs.
+            let denied = unsafe { libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0) };
+            assert_eq!(denied, -1);
+            assert_eq!(io::Error::last_os_error().raw_os_error(), Some(libc::EPERM));
+        })
+        .join()
+        .unwrap();
     }
 }

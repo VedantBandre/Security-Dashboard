@@ -52,7 +52,8 @@ impl Store {
                     (SELECT count(*) FROM notes WHERE case_id = c.id),
                     (SELECT count(*) FROM links WHERE case_id = c.id AND finding_index IS NOT NULL),
                     (SELECT count(*) FROM links WHERE case_id = c.id AND after_id IS NOT NULL),
-                    (SELECT count(*) FROM flow_links WHERE case_id = c.id)
+                    (SELECT count(*) FROM flow_links WHERE case_id = c.id),
+                    (SELECT count(*) FROM capture_links WHERE case_id = c.id)
              FROM cases c JOIN findings f ON c.finding_id = f.id
              WHERE c.id = ?1 AND c.revision = ?2",
             )
@@ -99,6 +100,7 @@ impl Store {
             "report_findings": row.get::<_,i64>(9).map_err(database_error)?,
             "policy_comparisons": row.get::<_,i64>(10).map_err(database_error)?,
             "connections": row.get::<_,i64>(11).map_err(database_error)?,
+            "capture_summaries": row.get::<_,i64>(12).map_err(database_error)?,
             "history": history
         });
         serde_json::to_string_pretty(&summary).map_err(|_| DATABASE_ERROR.into())
@@ -120,7 +122,7 @@ impl Store {
                 WHERE (?1 IS NULL OR c.id=?1) AND (NOT ?2 OR f.source GLOB 'journal/*'))
              SELECT (SELECT count(*) FROM selected),
                     (SELECT count(*) FROM notes WHERE case_id IN selected),
-                    (SELECT count(*) FROM links WHERE case_id IN selected) + (SELECT count(*) FROM flow_links WHERE case_id IN selected),
+                    (SELECT count(*) FROM evidence_links WHERE case_id IN selected),
                     (SELECT count(*) FROM decisions WHERE case_id IN selected),
                     (SELECT count(*) FROM sources WHERE ?3 AND policy IS NULL),
                     (SELECT count(*) FROM sources WHERE ?3 AND policy IS NOT NULL),
@@ -158,7 +160,7 @@ impl Store {
         if revision(&tx)? != expected {
             return Err("The workspace has changed. Review the deletion again.".into());
         }
-        // Both types of evidence links and decisions cascade from their owning case.
+        // Evidence links and decisions cascade from their owning case.
         if target == Target::Journal {
             tx.execute_batch("
                 DELETE FROM notes WHERE case_id IN (SELECT c.id FROM cases c JOIN findings f ON f.id=c.finding_id WHERE f.source GLOB 'journal/*');

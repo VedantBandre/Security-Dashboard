@@ -25,3 +25,8 @@ backend/venv
 
 .desktop-build
 desktop
+
+# Keep local packet captures out of source control and build contexts.
+**/*.[pP][cC][aA][pP]
+**/*.[pP][cC][aA][pP][nN][gG]
+**/*.[cC][aA][pP]

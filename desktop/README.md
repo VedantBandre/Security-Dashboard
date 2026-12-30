@@ -73,11 +73,49 @@ The importer keeps TCP and UDP `uid`, decimal Unix start time `ts` (up to nine f
 
 An optional mapping binds a responder IP to a known sign-in source, host and service account. Lead rule v1 requires all events in a frozen high-rate finding to share that account, an exact source and host match, the sign-in IP as originator, and a connection start from the detection instant through five minutes later, inclusive. The timeline shows the most recent matching finding. **Connections** in a case filters to its own finding. A lead cannot establish the client's identity or a successful sign-in. Only an explicit link saves a case snapshot and note.
 
-### Export and delete
+## Review an offline capture
+
+Open **This computer → Monitoring → Review capture** or **Linked evidence → Review capture** on an open case. Select one authorized, uncompressed PCAP or PCAPNG file. A capture may contain private or confidential data. The app reads an existing file offline. It has no live capture, packet reassembly, name lookup or decryption.
+
+- Review supported and skipped packet counts and the UTC time range. **Review** opens the packets in one bidirectional conversation. Endpoint A sent its first observed packet. Matching IP addresses, ports and protocol group the two directions across the file. Reused endpoints can span multiple sessions and interfaces.
+- Compare original wire lengths with bytes recorded in the file. A shorter recorded length can indicate capture truncation. Times and counters cover supported packets only. A capture alone cannot establish identity or sign-in outcome.
+- **Cancel reading** interrupts parsing. **Discard preview** drops the in-memory results. Either action leaves cases unchanged.
+- **Link to case** shows the exact conversation, coverage, file fingerprint and parser version. Choose an open case if necessary and add an explanation. The app stores the selected summary, counters, provenance, note and local attribution. It discards the packet list, file path, payload, comments, name records and embedded secrets. Linking the same conversation twice preserves the original note and time. Deleting its case removes the saved link.
+
+[Conversation list](../docs/screenshots/desktop-capture.png) · [Packet details](../docs/screenshots/desktop-capture-packets.png)
+
+### Coverage and limits
+
+The broker passes only the selected regular file descriptor to a restricted worker. The worker streams through a bounded buffer. The broker validates typed results and calculates totals. At most 100 conversations or packets are returned to the window at once. A failed parse or exhausted limit discards the whole preview.
+
+| Input | Supported scope |
+| --- | --- |
+| File | 64 MiB, 250,000 packet records including skipped packets, 4,096 conversations, 12-second worker deadline |
+| PCAP | Version 2.4 in either byte order with microsecond or nanosecond timestamps |
+| PCAPNG | Version 1.0, multiple sections and interfaces, Enhanced Packet Blocks and legacy Packet Blocks. Section byte order, signed seconds offsets and decimal or binary timestamp resolution are applied. Sub-nanosecond values round down. Times must fit nonnegative signed Unix nanoseconds. |
+| Frame | Up to 256 KiB. Ethernet with up to two VLAN tags, direct TCP or UDP over IPv4 or IPv6 |
+| Limits | 1 MiB per PCAPNG block and 256 interfaces per section |
+| Skipped | Unsupported links, IP fragments, IPv6 extension headers, unusable frame headers, other transports and Simple Packet Blocks without timestamps |
+
+The [reader](src-tauri/src/capture/reader.rs) implements this subset. A synthetic evaluation of `pcap-parser` 0.17.0 found discrepancies for a big-endian timestamp offset, binary resolution and mismatched section lengths. The [regression corpus](src-tauri/src/capture/reader/tests.rs) covers these inputs.
+
+### Reproduce the capture check
+
+From `desktop/`, use Python 3.10+ and a new directory. The script generates only synthetic records with documentation addresses. With a built app and `tcpdump` available, the optional second command compares the isolated worker with the independent offline reader, including counts, lengths, timestamps and absence of payload and comment markers in worker output.
+
+```sh
+python3 scripts/check_capture.py --write-samples /tmp/dashboard-capture-samples
+python3 scripts/check_capture.py --worker ./src-tauri/target/release/security-dashboard
+cargo test --release --frozen --manifest-path src-tauri/Cargo.toml -- --ignored --exact local_import::tests::isolated_worker_denies_unrelated_access
+```
+
+Open either generated file. Expect four packets across two conversations and 320 wire bytes. In the Inventory case, review the TCP pair `192.0.2.88:50124` and `192.0.2.10:443`. Check two packets with 152 wire bytes total. Link the summary, restart and verify the saved note. The redacted export should contain only the count of linked capture summaries for this evidence type.
+
+## Export and delete
 
 Under **Manage**, select **Export redacted JSON**. Review the exact output, then choose a new filename in a local folder that supports hard links. The summary includes the rule, counts including linked connections, time window, status and decision times. It excludes titles, identities, IP addresses, free text, policy contents and scanner messages. The export is private to the current user and existing files are protected from replacement.
 
-**Delete case** previews the case, notes, decisions and links that will be removed. The original finding and imported records remain available. **Events → Clear workspace data** previews all local records before removing them. Source files and separately saved exports stay on disk. Version 1 and 2 workspaces upgrade to schema 3 transactionally with a private temporary backup that expires after successful verification. Records remain until you delete them. The workspace limits sign-ins and connections to 250,000 each. Monitoring shows the allocated database size. Deletion does not guarantee physical erasure.
+**Delete case** previews the case, notes, decisions and links that will be removed. The original finding and imported records remain available. **Events → Clear workspace data** previews all local records before removing them. Source files and separately saved exports stay on disk. Version 1, 2 and 3 workspaces upgrade to schema 4 transactionally with a private temporary backup that expires after successful verification. Records remain until you delete them. The workspace limits sign-ins and connections to 250,000 each. Monitoring shows the allocated database size. Deletion does not guarantee physical erasure.
 
 ## Build the Fedora x86_64 RPM
 
@@ -96,7 +134,7 @@ The default executable path is `src-tauri/target/release/security-dashboard`. Th
 
 ### Isolated journal test
 
-The regular Rust suite skips the native journal fixture test. With `bubblewrap` and `systemd-journal-remote` installed, run this separately from `desktop/src-tauri` as a regular user. It runs only the native test in four isolated environments, without mounting the host journal. It covers denial, unavailable and empty sources, batching, cursor replay and rotation.
+The regular Rust suite skips two host-specific tests. Run the separate worker denial check above and the native journal fixture test below. With `bubblewrap` and `systemd-journal-remote` installed, run this separately from `desktop/src-tauri` as a regular user. It runs only the native test in four isolated environments, without mounting the host journal. It covers denial, unavailable and empty sources, batching, cursor replay and rotation.
 
 ```sh
 CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="bash $PWD/src/journal/smoke.sh" cargo test --release --frozen

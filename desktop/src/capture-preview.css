@@ -1,0 +1,31 @@
+.workspace-dialog.capture-preview { width: min(94vw, 560px); max-height: 92dvh; padding: 22px; }
+.workspace-dialog.capture-preview.has-data { width: min(96vw, 1080px); }
+.capture-preview[open] { display: flex; flex-direction: column; gap: 16px; }
+.capture-preview h2 { font-size: 20px; }
+.capture-preview p, .capture-preview small { line-height: 1.5; }
+.capture-preview .error-banner { color: var(--fail); margin: 0; }
+.capture-body { min-height: 0; overflow: auto; overflow-wrap: anywhere; padding-inline: 6px; }
+.capture-body:focus { outline: none; }
+.capture-body .table-wrapper { border: 1px solid var(--border); border-radius: 8px; }
+.capture-body .table-wrapper:focus-visible { outline-offset: -3px; }
+.capture-body table { white-space: normal; font-variant-numeric: tabular-nums; }
+.capture-body th, .capture-body td { padding: 10px 12px; }
+.capture-body td.ip-col { white-space: normal; overflow-wrap: anywhere; max-width: 32ch; }
+.capture-body time { font-variant-numeric: tabular-nums; }
+.capture-body td time { display: block; min-width: 10ch; }
+.capture-footer { border-top: 1px solid var(--border); padding-top: 16px; }
+.capture-badge { border-radius: 12px; padding: 4px 10px; color: var(--accent); background: var(--accent-soft); font-size: 13px; }
+.capture-origin summary { font-size: 14px; cursor: pointer; color: var(--accent); }
+.capture-origin code { overflow-wrap: anywhere; font-size: 12px; }
+.capture-body .capture-warning { background: var(--surface-soft); color: var(--text); padding: 10px 14px; border-left: 3px solid var(--accent); }
+.capture-summary { min-width: 0; overflow-wrap: anywhere; font-size: 14px; margin-block: 10px; }
+.capture-conversation { display: flex; align-items: baseline; gap: 8px 18px; flex-wrap: wrap; border-radius: 8px; padding: 14px; background: var(--surface-soft); font-size: 14px; }
+.capture-conversation strong { color: var(--accent); }
+.capture-conversation span { overflow-wrap: anywhere; }
+.capture-attach { min-width: 0; display: grid; gap: 14px; margin-top: 20px; }
+.capture-attach .form-field { margin: 0; }
+.capture-attach small { max-width: 52ch; color: var(--muted); }
+@media (max-width: 980px) {
+  .capture-body th, .capture-body td { padding-inline: 8px; }
+  .capture-footer .local-actions { gap: 6px; }
+}

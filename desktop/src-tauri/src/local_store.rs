@@ -1,3 +1,4 @@
+mod captures;
 pub(crate) mod flows;
 mod investigations;
 mod migration;
@@ -22,7 +23,7 @@ const MAX_EVENTS: i64 = 250_000;
 const MAX_CASES: i64 = 1_000;
 const MAX_NOTES_PER_CASE: i64 = 200;
 const EVENT_PAGE_SIZE: usize = 100;
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 const DATABASE_ERROR: &str = "The local workspace could not complete the database operation.";
 
 const SCHEMA: &str = "

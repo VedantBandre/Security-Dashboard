@@ -9,6 +9,8 @@
     "allow-close-workspace",
     "allow-read-practice",
     "allow-change-practice",
+    "allow-preview-capture",
+    "allow-capture-action",
     "allow-preview-local-import",
     "allow-cancel-local-preview",
     "allow-commit-local-import",
