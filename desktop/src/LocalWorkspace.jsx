@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useRef, useState } from 'react'
 import { EvidenceBrowser, LinkedEvidence } from './LocalEvidence'
+import { CapturePreview } from './CapturePreview'
 import { LocalPreview } from './LocalPreview'
 import { useLocalRead } from './useLocalRead'
 import { Monitoring, ConnectionPreview, ConnectionTimeline } from './Monitoring'
@@ -141,7 +142,7 @@ function CaseList({ cases, busy, onOpen }) {
   </li>)}</ul>
 }
 
-function CaseDetail({ epoch, item, busy, onUpdate, onExport, onDelete, onImport }) {
+function CaseDetail({ epoch, item, busy, onUpdate, onExport, onDelete, onImport, onCapture }) {
   const [text, setText] = useState('')
   const [reason, setReason] = useState('')
   const [tab, setTab] = useState('timeline')
@@ -191,7 +192,7 @@ function CaseDetail({ epoch, item, busy, onUpdate, onExport, onDelete, onImport 
     </section>}
     {tab === 'connections' && <ConnectionTimeline item={item} epoch={epoch} refresh={item} busy={busy} onAttach={onUpdate}/>}
     {tab === 'links' && <section className="local-case-section" aria-label="Linked evidence">
-      <LinkedEvidence epoch={epoch} item={item} busy={busy} onAttach={onUpdate} onImport={onImport}/>
+      <LinkedEvidence epoch={epoch} item={item} busy={busy} onAttach={onUpdate} onImport={onImport} onCapture={onCapture}/>
     </section>}
     {tab === 'notes' && <section className="local-case-section" aria-labelledby="local-notes-title">
       <h3 id="local-notes-title">Case notes</h3>
@@ -241,6 +242,8 @@ function PersonalWorkspace({ epoch }) {
   const [queryInput, setQueryInput] = useState('')
   const [previousPages, setPreviousPages] = useState([])
   const [caseBack, setCaseBack] = useState('cases')
+  const captureSequence = useRef(0)
+  const [capture, setCapture] = useState(null)
   const [preview, setPreview] = useState(null)
   const [report, setReport] = useState(null)
   const [notice, setNotice] = useState('')
@@ -319,6 +322,20 @@ function PersonalWorkspace({ epoch }) {
   function previousPage() {
     show({ ...request, before: previousPages.at(-1) })
     setPreviousPages(pages => pages.slice(0, -1))
+  }
+
+  function reviewCapture(item = null) {
+    setNotice('')
+    setActionError('')
+    setCapture({ token: ++captureSequence.current, item })
+  }
+
+  function closeCapture(token, result) {
+    if (token !== captureSequence.current) return
+    setCapture(null)
+    if (!result) return
+    setNotice(result.duplicate ? 'Already linked. The original note and author were kept.' : 'Capture summary linked.')
+    setRefresh(n => n + 1)
   }
 
   function chooseFile(kind = null, connections = null) {
@@ -432,6 +449,8 @@ function PersonalWorkspace({ epoch }) {
     {action && <p className="muted" role="status">{action}</p>}
     {!preview && actionError && <p className="error-banner" role="alert">{actionError}</p>}
     {notice && <p className="success-banner" role="status">{notice}</p>}
+    {capture && <CapturePreview key={capture.token} epoch={epoch} token={capture.token}
+      item={capture.item} onClose={result => closeCapture(capture.token, result)}/>}
     {preview && <LocalPreview preview={preview} busy={busy} error={actionError}
       onCancel={cancelPreview} onConfirm={confirmPreview}>
       {preview.type === 'connections' && <>
@@ -464,6 +483,9 @@ function PersonalWorkspace({ epoch }) {
           </p>}
           {request.op === 'events' && <p>Choose an authorized JSON Lines sign-in file to start an investigation.</p>}
         </div>
+        {request.op === 'monitoring' && <button className="btn" disabled={busy} onClick={() => reviewCapture()}>
+          Review capture
+        </button>}
         {request.op === 'case' && <button className="btn" disabled={busy} onClick={() => showSection(caseBack)}>
           Back to {sections[caseBack].toLowerCase()}
         </button>}
@@ -505,7 +527,7 @@ function PersonalWorkspace({ epoch }) {
       </div>}
       {data && request.op === 'case' && <CaseDetail key={data.id} item={data} busy={busy} epoch={epoch}
         onUpdate={updateCase} onExport={previewExport} onDelete={() => previewDeletion(data.id, data.title)}
-        onImport={chooseFile}/>}
+        onImport={chooseFile} onCapture={() => reviewCapture(data)}/>}
     </section>
     {request.op === 'events' && <footer className="local-data">
       <button className="text-btn" disabled={busy} onClick={() => previewDeletion(null)}>Clear workspace data</button>

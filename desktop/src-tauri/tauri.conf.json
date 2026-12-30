@@ -39,7 +39,7 @@
     ],
     "linux": {
       "rpm": {
-        "release": "3",
+        "release": "4",
         "depends": [
           "webkit2gtk4.1",
           "gtk3",

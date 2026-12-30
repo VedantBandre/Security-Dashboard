@@ -1,3 +1,4 @@
+import { CaptureSummary } from './CapturePreview'
 import { ConnectionSummary } from './Monitoring'
 import { useMemo, useState } from 'react'
 import FirewallDiff from '@shared/components/FirewallDiff'
@@ -144,9 +145,9 @@ function LinkedComparison({ epoch, link }) {
   return data && <Comparison data={data}/>
 }
 
-const linkLabels = { report: 'Scanner finding', policy: 'Firewall comparison', flow: 'Connection summary' }
+const linkLabels = { report: 'Scanner finding', policy: 'Firewall comparison', flow: 'Connection summary', capture: 'Capture summary' }
 
-export function LinkedEvidence({ epoch, item, busy, onAttach, onImport }) {
+export function LinkedEvidence({ epoch, item, busy, onAttach, onImport, onCapture }) {
   const [kind, setKind] = useState(null)
   const [review, setReview] = useState(null)
   return <>
@@ -157,6 +158,7 @@ export function LinkedEvidence({ epoch, item, busy, onAttach, onImport }) {
       </div>
       {link.kind === 'report' && <p>{link.target} · {link.finding.severity} · {link.finding.message}</p>}
       {link.kind === 'policy' && <p>{link.policy} · {link.before_version} → {link.after_version}</p>}
+      {link.kind === 'capture' && <CaptureSummary data={link.capture}/>}
       {link.kind === 'flow' && <ConnectionSummary flow={link.flow}/>}
       <p>{link.note}</p>
       {link.kind === 'policy' && <>
@@ -172,6 +174,7 @@ export function LinkedEvidence({ epoch, item, busy, onAttach, onImport }) {
         onClick={() => setKind('report')}>Attach scanner finding</button>
       <button className="btn" disabled={busy} aria-pressed={kind === 'policy'}
         onClick={() => setKind('policy')}>Attach firewall comparison</button>
+      <button className="btn" disabled={busy} onClick={onCapture}>Review capture</button>
     </div>}
     {kind && item.status !== 'resolved' && <div className="local-attach">
       <div className="header-actions">

@@ -5,6 +5,8 @@ fn main() {
             "close_workspace",
             "read_practice",
             "change_practice",
+            "preview_capture",
+            "capture_action",
             "preview_local_import",
             "cancel_local_preview",
             "commit_local_import",

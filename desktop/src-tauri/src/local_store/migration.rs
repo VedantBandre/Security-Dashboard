@@ -157,6 +157,9 @@ pub(super) fn prepare(connection: &mut Connection, path: &Path) -> Result<(), St
         ",
         )
         .map_err(database_error)?;
+    }
+    if version < 4 {
+        tx.execute_batch(captures::SCHEMA).map_err(database_error)?;
         check_database(&tx)?;
     }
     tx.commit().map_err(database_error)?;

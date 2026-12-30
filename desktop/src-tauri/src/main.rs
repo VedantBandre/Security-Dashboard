@@ -1,3 +1,4 @@
+mod capture;
 mod connections;
 mod evidence;
 mod journal;
@@ -11,6 +12,7 @@ fn main() {
     if let (Some(flag), None) = (args.next(), args.next()) {
         let result = match flag.to_str() {
             Some("--local-import-worker") => local_import::run_worker(),
+            Some("--capture-worker") => local_import::run_capture_worker(),
             Some("--connection-worker") => local_import::run_connection_worker(),
             Some("--report-worker") => local_import::run_evidence_worker(evidence::Kind::Report),
             Some("--policy-worker") => local_import::run_evidence_worker(evidence::Kind::Policy),
@@ -29,6 +31,8 @@ fn run_app() {
             workspace::close_workspace,
             workspace::read_practice,
             workspace::change_practice,
+            workspace::preview_capture,
+            workspace::capture_action,
             workspace::preview_local_import,
             workspace::cancel_local_preview,
             workspace::commit_local_import,

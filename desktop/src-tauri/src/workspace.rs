@@ -1,10 +1,11 @@
-use crate::{evidence, local_import, local_store, practice};
+use crate::{capture, evidence, local_import, local_store, practice};
 use serde::Deserialize;
 use serde_json::Value;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use tauri::{Manager, State};
 
@@ -17,6 +18,7 @@ pub struct Workspaces(Arc<Mutex<Scope>>);
 struct Scope {
     epoch: u32,
     active: Option<Active>,
+    last_capture: u32,
 }
 
 enum Active {
@@ -31,6 +33,11 @@ enum Preview {
     Idle,
     Choosing,
     Ready(Import),
+    ReadingCapture(CaptureJob),
+    Capture {
+        token: u32,
+        data: Box<capture::Preview>,
+    },
     Export {
         id: i64,
         revision: i64,
@@ -75,6 +82,7 @@ impl Scope {
 
     fn set(&mut self, epoch: u32, active: Active) -> u32 {
         self.epoch = epoch;
+        self.last_capture = 0;
         self.active = Some(active);
         epoch
     }
@@ -139,6 +147,165 @@ impl Scope {
         *preview = Preview::Ready(parsed);
         Ok(Some(summary))
     }
+}
+
+// A picker may outlive its workspace. Dropping this job also interrupts a
+// worker on cancellation, workspace replacement or window close.
+struct CaptureJob {
+    token: u32,
+    cancel: Arc<AtomicBool>,
+}
+
+impl Drop for CaptureJob {
+    fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Release);
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum CaptureAction {
+    Page {
+        conversation: Option<usize>,
+        offset: usize,
+    },
+    Attach {
+        id: i64,
+        revision: i64,
+        conversation: usize,
+        note: String,
+    },
+    Discard,
+}
+
+const STALE_CAPTURE: &str = "This capture preview has ended.";
+
+impl Scope {
+    fn begin_capture(&mut self, epoch: u32, token: u32) -> Result<Arc<AtomicBool>> {
+        if token <= self.last_capture {
+            return Err(STALE_CAPTURE.into());
+        }
+        let (_, preview) = self.local(epoch)?;
+        if !matches!(preview, Preview::Idle) {
+            return Err("Finish or discard the current preview first.".into());
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        *preview = Preview::ReadingCapture(CaptureJob {
+            token,
+            cancel: cancel.clone(),
+        });
+        self.last_capture = token;
+        Ok(cancel)
+    }
+
+    fn finish_capture(
+        &mut self,
+        epoch: u32,
+        token: u32,
+        result: Result<Option<capture::Preview>>,
+    ) -> Result<Option<Value>> {
+        let (_, preview) = self.local(epoch)?;
+        if !matches!(preview, Preview::ReadingCapture(job) if job.token == token) {
+            return Err(STALE_CAPTURE.into());
+        }
+        *preview = Preview::Idle;
+        let Some(data) = result? else {
+            return Ok(None);
+        };
+        let page = data.page(None, 0)?;
+        *preview = Preview::Capture {
+            token,
+            data: Box::new(data),
+        };
+        Ok(Some(page))
+    }
+
+    fn capture_action(&mut self, epoch: u32, token: u32, action: CaptureAction) -> Result<Value> {
+        let pending = token > self.last_capture;
+        let (store, preview) = self.local(epoch)?;
+        match preview {
+            // The async discard can reach the mutex before the chooser starts.
+            // Retire that request so it cannot leave a hidden preview behind.
+            Preview::Idle if pending && matches!(action, CaptureAction::Discard) => {
+                self.last_capture = token;
+                Ok(Value::Null)
+            }
+            Preview::ReadingCapture(job)
+                if job.token == token && matches!(action, CaptureAction::Discard) =>
+            {
+                *preview = Preview::Idle;
+                Ok(Value::Null)
+            }
+            Preview::Capture {
+                token: current,
+                data,
+            } if *current == token => {
+                let result = match action {
+                    CaptureAction::Page {
+                        conversation,
+                        offset,
+                    } => return data.page(conversation, offset),
+                    CaptureAction::Attach {
+                        id,
+                        revision,
+                        conversation,
+                        note,
+                    } => {
+                        // Never accept endpoints, counters or a file identity from the webview.
+                        let summary = data.summary(conversation)?;
+                        store.attach_capture(id, revision, &summary, &note)?
+                    }
+                    CaptureAction::Discard => Value::Null,
+                };
+                *preview = Preview::Idle;
+                Ok(result)
+            }
+            _ => Err(STALE_CAPTURE.into()),
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn preview_capture(
+    state: State<'_, Workspaces>,
+    epoch: u32,
+    token: u32,
+) -> Result<Option<Value>> {
+    let cancel = state.wait()?.begin_capture(epoch, token)?;
+    let file = rfd::AsyncFileDialog::new()
+        .set_title("Choose one authorized offline capture")
+        .add_filter("Uncompressed packet capture", &["pcap", "pcapng", "cap"])
+        .pick_file()
+        .await;
+    let result = if let Some(file) = file {
+        let path = file.path().to_path_buf();
+        tauri::async_runtime::spawn_blocking(move || {
+            if cancel.load(Ordering::Acquire) {
+                return Err(STALE_CAPTURE.into());
+            }
+            local_import::parse_capture(&path, &cancel).map(Some)
+        })
+        .await
+        .unwrap_or_else(|_| Err("The capture worker could not finish.".into()))
+    } else {
+        Ok(None)
+    };
+    state.wait()?.finish_capture(epoch, token, result)
+}
+
+#[tauri::command]
+pub async fn capture_action(
+    state: State<'_, Workspaces>,
+    epoch: u32,
+    token: u32,
+    action: CaptureAction,
+) -> Result<Value> {
+    let workspaces = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        workspaces.wait()?.capture_action(epoch, token, action)
+    })
+    .await
+    .map_err(|_| "Could not finish the capture operation.".to_owned())?
 }
 
 #[tauri::command]
@@ -261,6 +428,12 @@ pub fn cancel_local_preview(state: State<'_, Workspaces>, epoch: u32) -> Result<
     let (store, preview) = scope.local(epoch)?;
     if matches!(preview, Preview::Choosing) {
         return Err("Close the file picker or wait for the preview first.".into());
+    }
+    if matches!(
+        preview,
+        Preview::ReadingCapture(_) | Preview::Capture { .. }
+    ) {
+        return Err("Close the capture preview first.".into());
     }
     store.cancel_deletion();
     *preview = Preview::Idle;
@@ -455,6 +628,74 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
         fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn discard_before_the_chooser_starts_retires_only_that_request() {
+        let folder = std::env::temp_dir().join(format!("preview-early-{}", std::process::id()));
+        let mut scope = Scope::default();
+        let epoch = scope.set(
+            1,
+            Active::Local {
+                store: Box::new(
+                    local_store::Store::open(&folder.join("workspace.sqlite3")).unwrap(),
+                ),
+                preview: Preview::Idle,
+            },
+        );
+        assert!(scope
+            .capture_action(epoch + 1, 7, CaptureAction::Discard)
+            .is_err());
+        scope
+            .capture_action(epoch, 1, CaptureAction::Discard)
+            .unwrap();
+        assert!(scope.begin_capture(epoch, 1).is_err());
+        let next = scope.begin_capture(epoch, 2).unwrap();
+        assert!(scope
+            .capture_action(epoch, 1, CaptureAction::Discard)
+            .is_err());
+        assert!(!next.load(Ordering::Acquire));
+        assert!(scope.finish_capture(epoch, 2, Ok(None)).unwrap().is_none());
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn cancelled_workers_and_stale_dialogs_cannot_repopulate_a_preview() {
+        let folder = std::env::temp_dir().join(format!("preview-cancel-{}", std::process::id()));
+        let mut scope = Scope::default();
+        let epoch = scope.set(
+            1,
+            Active::Local {
+                store: Box::new(
+                    local_store::Store::open(&folder.join("workspace.sqlite3")).unwrap(),
+                ),
+                preview: Preview::Idle,
+            },
+        );
+        let first = scope.begin_capture(epoch, 1).unwrap();
+        assert!(scope.begin_capture(epoch, 2).is_err());
+        assert!(scope.begin_preview(epoch).is_err());
+        assert!(scope
+            .capture_action(epoch, 2, CaptureAction::Discard)
+            .is_err());
+        assert!(!first.load(Ordering::Acquire));
+        scope
+            .capture_action(epoch, 1, CaptureAction::Discard)
+            .unwrap();
+        assert!(first.load(Ordering::Acquire));
+        assert!(scope.begin_capture(epoch, 1).is_err());
+        let next = scope.begin_capture(epoch, 2).unwrap();
+        assert!(scope.finish_capture(epoch, 1, Ok(None)).is_err());
+        assert!(!next.load(Ordering::Acquire));
+        scope.set(2, Active::Practice(practice::Session::new(2).unwrap()));
+        assert!(next.load(Ordering::Acquire));
+        assert!(scope.finish_capture(epoch, 2, Ok(None)).is_err());
+        assert!(scope.begin_capture(2, 3).is_err());
+        assert!(serde_json::from_str::<CaptureAction>(
+            r#"{"op":"attach","id":1,"revision":1,"conversation":0,"note":"test","bytes":42}"#
+        )
+        .is_err());
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
