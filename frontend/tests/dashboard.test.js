@@ -230,6 +230,22 @@ test('switching saved policies re-evaluates the same request without submitting 
     assert.deepEqual(app.calls, ['/firewall-snapshots', '/firewall-snapshots/18', '/firewall-snapshots/17', '/firewall-snapshots/18']);
 });
 
+test('New Squid draft keeps its label and unsaved edits when switching tabs', async (t) => {
+    const app = mountFirewall(t, [warehouse(17, ['192.0.2.64/28'])]);
+    await app.expectDecision('Denied · default-deny');
+    const list = '[aria-label="allowed_ports entries"]';
+    app.click('New Squid draft');
+    await waitFor(() => app.find(list));
+    assert.equal(app.find('.fw-nav [aria-pressed="true"]').textContent, 'New Squid draft');
+    app.input(list, '8443');
+    app.click('Saved policies');
+    await waitFor(() => app.find('.fw-version select'));
+    app.click('New Squid draft');
+    await waitFor(() => app.find(list));
+    assert.equal(app.find(list).value, '8443');
+    assert.equal(app.posts.length, 0);
+});
+
 test('editing a saved policy preserves the original and retries the same immutable version', async (t) => {
     const source = warehouse(17, ['192.0.2.64/28']);
     const app = mountFirewall(t, [source], { retry: true });
@@ -692,9 +708,14 @@ test('administrators provision accounts and update access with audited refreshes
     await waitFor(() => app.document.querySelector('[aria-label="Role for new-analyst"]'));
     assert.deepEqual(writes, [{ username: 'new-analyst', password: 'initial-password', role: 'analyst' }]);
     assert.equal(app.document.querySelector('[name="password"]').value, '');
-    const row = app.document.querySelector('[aria-label="Role for new-analyst"]').closest('tr');
-    row.querySelector('button').click();
-    await waitFor(() => app.document.querySelector('[aria-label="Role for new-analyst"]').closest('tr').textContent.includes('Inactive'));
+    const row = () => app.document.querySelector('[aria-label="Role for new-analyst"]')?.closest('tr');
+    const action = () => row().querySelector('button');
+    assert.equal(action().textContent, 'Deactivate');
+    assert.ok(action().classList.contains('btn-danger'));
+    action().click();
+    await waitFor(() => row()?.textContent.includes('Inactive'));
+    assert.equal(action().textContent, 'Activate');
+    assert.ok(!action().classList.contains('btn-danger'));
     assert.match(app.document.body.textContent, /admin · created · new-analyst/);
 });
 
