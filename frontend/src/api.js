@@ -28,7 +28,10 @@ async function request(path, options = {}) {
         if (data.code === 'not_authenticated') window.dispatchEvent(new Event('session-expired'));
         if (data.code === 'permission_denied') window.dispatchEvent(new Event('session-recheck'));
         const messages = Object.entries(data).filter(([field]) => field !== 'code').map(([field, value]) => `${field === 'detail' ? '' : `${field}: `}${describeError(value)}`).join(' ');
-        throw new Error(messages || 'The request could not be completed.');
+        const error = new Error(messages || 'The request could not be completed.');
+        error.status = res.status;
+        error.code = data.code;
+        throw error;
     }
     return data;
 }
