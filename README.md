@@ -248,7 +248,7 @@ The frontend tests run Node tests, build the production bundle and exercise the 
 | No events or findings | Run a seed command, clear filters and use **Refresh**. A recent finding for the same IP and rule may still be in its cooldown. |
 | Missing tools or actions | Check [role permissions](#roles-and-access). Monitoring and case JSON export require the interactive demo. |
 | Sign-in fails locally | Check the account is active. To reset its password, run `python backend/manage.py changepassword <username>`. |
-| Connection or CSRF errors | If local sign-in shows **Security check failed**, reload the sign-in page and retry. Keep Django on port 8000 and use the same Vite hostname throughout. |
+| Connection or CSRF errors | Sign-in refreshes a stale CSRF token automatically once. If verification still fails, allow site cookies, keep Django on port 8000 and use the same Vite hostname throughout. |
 | Missing tables after an update | Activate the backend environment and run `python backend/manage.py migrate`. |
 | Conflicting case edits | Choose **Reload case**, review the latest revision and retry the edit. |
 
