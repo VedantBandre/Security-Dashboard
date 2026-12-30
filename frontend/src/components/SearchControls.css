@@ -7,7 +7,6 @@
 .workspace-dialog .search-field {
   min-height: 46px;
   padding-inline: 14px;
-  border-radius: 9px;
   gap: 10px;
 }
 .workspace-dialog .search-field:focus-within {
@@ -29,7 +28,6 @@
 .event-panel .search-field {
   flex-basis: 260px;
   min-height: 40px;
-  border-radius: 8px;
   border-color: color-mix(in srgb, var(--border), var(--input-line) 50%);
 }
 .event-panel .queue-select { flex-basis: 180px; }
