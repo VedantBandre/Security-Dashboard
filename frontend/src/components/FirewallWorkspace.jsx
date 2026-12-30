@@ -162,7 +162,7 @@ export default function FirewallWorkspace({ rows, read, compare, save, demo = fa
 
   const modes = [
     ...(rows.length ? [['review', 'Saved policies'], ['compare', 'Compare versions']] : []),
-    ['draft', draft ? 'Squid draft' : 'New Squid draft'],
+    ['draft', 'New Squid draft'],
     ...(save && !local ? [['import', 'Import JSON']] : []),
   ];
   return <fieldset className="fw-workspace" disabled={busy || saving} aria-label="Firewall policy review">
