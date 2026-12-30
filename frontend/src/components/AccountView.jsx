@@ -22,7 +22,7 @@ export default function AccountView({ account, events }) {
   const related = bySource.get(active?.ip) || [];
   return (
     <section className="account-view" aria-label="Account activity">
-      <h1 className="mono">{account}</h1>
+      <h1>Sign-ins for {account}</h1>
       <p>
         {sources.length} sources · {attempts.length} sign-ins · {attempts.filter((row) => row.is_suspicious).length}{' '}
         flagged

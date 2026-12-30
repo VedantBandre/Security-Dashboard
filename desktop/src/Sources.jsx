@@ -19,9 +19,9 @@ export default function Sources({ firewall }) {
   return <section className="page practice-sources">
     <div className="page-header">
       <div>
-        <span className="eyebrow">E Corp · Synthetic evidence</span>
         <h1>{firewall ? 'Firewall policies' : 'Scanner reports'}</h1>
-        <p>Bundled with the Inventory case. Open any case to attach this evidence.</p>
+        <p>{firewall ? 'Review Squid access rules and try changes without affecting a live proxy.'
+          : 'Review saved findings and link them to an investigation from the case inbox.'}</p>
       </div>
       <a href="#investigations/4" className="btn btn-primary">Open Inventory case</a>
     </div>

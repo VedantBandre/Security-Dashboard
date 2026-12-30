@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { DemoEvidence, isInventoryCase } from './demoEvidence';
+import { networkEvidence } from '../utils/demoNetwork';
+import CaseExport from './CaseExport';
 import {
   attachCaseEvidence, compareFirewallSnapshots, fetchCaseEvidence,
   fetchFirewallSnapshots, fetchScannerReport, fetchScannerReports,
@@ -86,7 +89,10 @@ function EvidenceForm({ caseId, type, onAttached, onCancel }) {
   </form>;
 }
 
-export default function CaseEvidence({ caseId }) {
+export default function CaseEvidence({ caseId, caseData }) {
+  const demo = useContext(DemoEvidence);
+  const inventory = demo && isInventoryCase(caseData);
+  const networkLinks = inventory ? demo.links.filter(link => link.caseId === caseId) : [];
   const [items, setItems] = useState(null);
   const [form, setForm] = useState('');
   const [error, setError] = useState('');
@@ -117,7 +123,8 @@ export default function CaseEvidence({ caseId }) {
     }
   }
 
-  return <section className="panel case-section" aria-label="Linked evidence">
+  return <>
+  <section className="panel case-section" aria-label="Linked evidence">
     <h2>Linked evidence</h2>
     {error && <div className="error-banner" role="alert">{error}</div>}
     {items === null && !error && <p className="section-description">Loading evidence…</p>}
@@ -134,15 +141,28 @@ export default function CaseEvidence({ caseId }) {
         {source.type === FIREWALL && <button className="text-btn" disabled={reviewing} onClick={() => review(source)}>Review firewall diff</button>}
       </li>;
     })}</ol>}
+    {networkLinks.length > 0 && <ol className="case-timeline" aria-label="Monitoring evidence">
+      {networkLinks.map(({ kind, id, note }) => {
+        const { title, detail } = networkEvidence(kind, id);
+        return <li key={kind + id}>
+          <div><strong>{title}</strong><span className="record-id">Synthetic · This session</span></div>
+          <p>{detail}</p>
+          <p>{note}</p>
+        </li>;
+      })}
+    </ol>}
     {comparison && <div className="case-main">
       <div><strong>{comparison.before.policy} / {comparison.before.version} → {comparison.after.version}</strong>
         <button className="text-btn" onClick={() => setComparison(null)}>Close firewall diff</button></div>
       <FirewallDiff comparison={comparison} />
     </div>}
     {items !== null && !form && <div className="header-actions">
+      {inventory && <a className="btn" href="#monitoring">Review network activity</a>}
       <button className="btn" onClick={() => setForm(SCANNER)}>Attach scanner finding</button>
       <button className="btn" onClick={() => setForm(FIREWALL)}>Attach firewall comparison</button>
     </div>}
     {form && <EvidenceForm key={form} caseId={caseId} type={form} onAttached={onAttached} onCancel={() => setForm('')} />}
-  </section>;
+  </section>
+  {demo && <CaseExport caseData={caseData} evidence={items} networkLinks={networkLinks} />}
+  </>;
 }

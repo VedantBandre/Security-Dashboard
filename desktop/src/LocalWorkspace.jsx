@@ -9,8 +9,8 @@ import { useJournal } from './useJournal'
 import './local-workspace.css'
 
 const sections = {
-  events: 'Events', findings: 'Findings', cases: 'Cases',
-  reports: 'Scanner reports', policies: 'Firewall policies', monitoring: 'Monitoring',
+  cases: 'Cases', events: 'Events', findings: 'Findings', monitoring: 'Monitoring',
+  reports: 'Scanner reports', policies: 'Firewall policies',
 }
 const sourceKinds = { reports: 'report', policies: 'policy' }
 const statusLabel = { investigating: 'Investigating', resolved: 'Resolved' }

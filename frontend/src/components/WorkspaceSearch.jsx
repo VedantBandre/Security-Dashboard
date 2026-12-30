@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchEvents, fetchInvestigations } from '../api';
 import Icon from './Icon';
+import './SearchControls.css';
 
 function SearchResults({ onClose }) {
   const [query, setQuery] = useState('');
@@ -38,7 +39,7 @@ function SearchResults({ onClose }) {
           autoFocus
           type="search"
           aria-label="Search events, IPs and cases"
-          placeholder="Search events, IPs and cases"
+          placeholder="Events, IPs or cases"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -50,7 +51,7 @@ function SearchResults({ onClose }) {
       ) : (
         <>
           <p role="status">
-            {cases.length} cases · {events.length} events
+            {cases.length} {cases.length === 1 ? 'case' : 'cases'} · {events.length} {events.length === 1 ? 'event' : 'events'}
           </p>
           {cases.slice(0, 5).map((row) => (
             <a key={row.id} href={'#investigations/' + row.id} onClick={onClose}>

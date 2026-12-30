@@ -6,6 +6,8 @@ import Brand from '@shared/components/Brand'
 import Icon from '@shared/components/Icon'
 import WorkspaceSearch from '@shared/components/WorkspaceSearch'
 import InvestigationsPage from '@shared/pages/InvestigationsPage'
+import DemoEvidenceProvider from '@shared/components/DemoEvidenceProvider'
+import DemoMonitoringPage from '@shared/pages/DemoMonitoringPage'
 import Dashboard from '@shared/pages/Dashboard'
 import SuspiciousPage from '@shared/pages/SuspiciousPage'
 import Sources from './Sources'
@@ -21,9 +23,10 @@ const session = {
 }
 
 const sections = [
+  ['cases', 'Cases', 'folder'],
   ['events', 'Events', 'events'],
   ['suspicious', 'Alerts', 'alert'],
-  ['cases', 'Cases', 'folder'],
+  ['monitoring', 'Monitoring', 'activity'],
   ['scanner-reports', 'Scanner reports', 'search'],
   ['firewall-policies', 'Firewall policies', 'shield'],
 ]
@@ -49,6 +52,7 @@ function PracticeGuide({ onReset, busy }) {
         {[
           ['investigations?unclaimed=1', 'Start a new case', 'Review the unassigned SharePoint or Grafana finding.'],
           ['investigations/6', 'Investigate the Finance alert', 'Open Source history to compare the failures with the later success.'],
+          ['monitoring', 'Investigate network activity', 'Replay the Inventory sign-ins, inspect a capture and link evidence to the case.'],
           ['investigations/4', 'Review the Inventory case', 'Inspect the scanner finding and compare the two warehouse proxy policies.'],
         ].map(([route, name, help]) => <button key={route} onClick={() => {
           guide.current.close()
@@ -89,6 +93,8 @@ function PracticeDesktop({ controls, onReset, busy, error }) {
       unclaimed={params.get('unclaimed') === '1'} findingId={Number(params.get('finding')) || null}/>
   } else if (page === 'suspicious') {
     content = <SuspiciousPage sample key={hash}/>
+  } else if (page === 'monitoring') {
+    content = <DemoMonitoringPage/>
   } else if (page === 'firewall-policies' || page === 'scanner-reports') {
     content = <Sources key={page} firewall={page === 'firewall-policies'}/>
   } else {
@@ -114,7 +120,7 @@ function PracticeDesktop({ controls, onReset, busy, error }) {
       </nav>
       <main className={page === 'cases' ? 'inbox-main' : 'main'}>
         {error && <p className="error-banner" role="alert">{error}</p>}
-        {content}
+        <DemoEvidenceProvider>{content}</DemoEvidenceProvider>
       </main>
     </div>
   </SessionContext.Provider>

@@ -90,7 +90,9 @@ test('analysts can import console output and review the normalized report', asyn
         return success(url);
     }, 'light', '#scanner-reports');
     await waitFor(() => app.document.querySelector('button[type="submit"]') || app.document.querySelector('form button:not([disabled])'));
-    app.document.querySelector('textarea[name="report"]').value = 'SCAN REPORT — https://example.test';
+    const output = app.document.querySelector('textarea[name="report"]');
+    Object.getOwnPropertyDescriptor(app.window.HTMLTextAreaElement.prototype, 'value').set.call(output, 'SCAN REPORT — https://example.test');
+    output.dispatchEvent(new app.window.Event('input', { bubbles: true }));
     app.document.querySelector('form').dispatchEvent(new app.window.Event('submit', { bubbles: true, cancelable: true }));
     await waitFor(() => app.document.body.textContent.includes(report.findings[0].message));
     assert.match(app.document.body.textContent, /Imported by/);
@@ -322,7 +324,7 @@ test('built application renders API data, refreshes, polls, and switches tabs', 
     const app = mount(t, success);
     await waitFor(() => app.document.querySelector('tbody tr'));
     assert.match(app.document.body.textContent, /alice/);
-    assert.match(app.document.body.textContent, /Suspicious Events/);
+    assert.match(app.document.body.textContent, /Flagged events/);
     assert.deepEqual(app.calls, ['/events', '/stats']);
     app.click('Refresh');
     await waitFor(() => app.calls.length === 4);
@@ -391,6 +393,30 @@ test('search, inspection, exact IP drilldown, and clearing filters work', async 
     assert.match(app.document.body.textContent, /Source: 10.0.0.99/);
     app.click('Clear filters');
     await waitFor(() => app.document.querySelectorAll('tbody tr').length === 2);
+});
+
+test('event explorer filters combine result, detection and time and reset together', async (t) => {
+    const now = Date.now();
+    const rows = [
+        { ...event, timestamp: new Date(now - 3600000).toISOString() },
+        { ...event, id: 2, timestamp: new Date(now - 2 * 86400000).toISOString() },
+        { ...event, id: 3, is_suspicious: false },
+        { ...event, id: 4, success: true },
+    ];
+    const app = mount(t, url => url.endsWith('/stats') ? success(url) : { ok: true, json: async () => rows });
+    const count = () => app.document.querySelectorAll('.event-panel tbody tr').length;
+    await waitFor(() => count() === 4);
+    const filters = [...app.document.querySelectorAll('.event-panel .queue-select select')];
+    assert.deepEqual(filters.map(field => field.getAttribute('aria-label')), ['Result filter', 'Detection filter', 'Time range']);
+    for (const [index, value] of ['failed', 'flagged', '24h'].entries()) {
+        filters[index].value = value;
+        filters[index].dispatchEvent(new app.window.Event('change', { bubbles: true }));
+        await waitFor(() => count() === 3 - index);
+    }
+    assert.ok(app.document.querySelector('[aria-label="Inspect event 1"]'));
+    app.click('Clear filters');
+    await waitFor(() => count() === 4);
+    assert.deepEqual(filters.map(field => field.value), ['all', 'all', 'all']);
 });
 
 test('combined filters handle time boundaries and CSV safely escapes event fields', () => {
@@ -754,7 +780,7 @@ test('guest cases show rule evidence, source-linked cases and exact account acti
     assert.equal(app.document.querySelectorAll('.case-row').length,3);
     assert.equal(app.document.querySelector('[aria-label="Toggle navigation"]'), null);
     const navLabels = [...app.document.querySelectorAll('nav button')].map(button => button.textContent);
-    assert.deepEqual(navLabels, ['Events', 'Alerts', 'Cases']);
+    assert.deepEqual(navLabels, ['Cases', 'Events', 'Alerts']);
     const select = app.document.querySelector('[aria-label="Case status filter"]');
     select.value = 'resolved';
     select.dispatchEvent(new app.window.Event('change',{bubbles:true}));
@@ -833,7 +859,8 @@ test('interactive guests can name a new case and access the tools without sharin
     await waitFor(() => app.document.querySelector('.new-case'));
     assert.equal(app.intervals.size, 0);
     assert.match(app.document.body.textContent,/Interactive demo/);
-    assert.match(app.document.querySelector('nav').textContent,/Scanner reports/);
+    assert.deepEqual([...app.document.querySelectorAll('.nav-btn')].map(button => button.textContent),
+        ['Cases', 'Events', 'Alerts', 'Monitoring', 'Scanner reports', 'Firewall policies', 'Accounts']);
     app.document.querySelector('.new-case').click();
     await waitFor(() => app.document.querySelector('tbody tr'));
     assert.equal(app.document.querySelectorAll('tbody tr').length,1);
